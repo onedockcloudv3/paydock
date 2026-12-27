@@ -117,6 +117,8 @@ class StaffController extends Controller
         abort_unless($permissions->allows($request->user(), 'staff.manage'), 403);
         abort_unless($invitation->business_id === $request->user()->business_id, 404);
         abort_if($invitation->accepted_at, 409, 'This invitation has already been accepted.');
+        $rank = ['staff' => 1, 'cashier' => 2, 'manager' => 3, 'admin' => 4, 'owner' => 5];
+        abort_if(($rank[$invitation->role] ?? 5) >= ($rank[$request->user()->role] ?? 0), 403, 'You cannot revoke an invitation for an equal or higher access level.');
         $invitation->delete();
 
         return response()->json(['message' => 'Invitation revoked.']);
