@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BranchController;
 use App\Http\Controllers\Api\V1\BusinessController;
 use App\Http\Controllers\Api\V1\PasswordResetController;
+use App\Http\Controllers\Api\V1\PermissionController;
 use App\Http\Controllers\Api\V1\StaffController;
 use Illuminate\Support\Facades\Route;
 
@@ -31,6 +32,10 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/branches', [BranchController::class, 'store']);
         Route::put('/branches/{branch}', [BranchController::class, 'update']);
         Route::get('/staff', [StaffController::class, 'index']);
-        Route::post('/staff/invitations', [StaffController::class, 'invite'])->middleware('throttle:10,1');\n        Route::patch('/staff/{staff}', [StaffController::class, 'update']);\n        Route::delete('/staff/invitations/{invitation}', [StaffController::class, 'revokeInvitation']);\n        Route::get('/permissions', [PermissionController::class, 'show']);\n        Route::put('/permissions', [PermissionController::class, 'update']);
+        Route::post('/staff/invitations', [StaffController::class, 'invite'])->middleware('throttle:10,1');
+        Route::patch('/staff/{staff}', [StaffController::class, 'update']);
+        Route::delete('/staff/invitations/{invitation}', [StaffController::class, 'revokeInvitation']);
+        Route::get('/permissions', [PermissionController::class, 'show']);
+        Route::put('/permissions', [PermissionController::class, 'update']);
     });
 });
