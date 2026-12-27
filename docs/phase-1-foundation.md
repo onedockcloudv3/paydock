@@ -51,7 +51,9 @@ For local stateful authentication, keep `FRONTEND_URL=http://localhost:5173`, `S
 - Business profile read/update endpoints.
 - Branch list/create/update endpoints scoped to the authenticated business.
 - Password reset request and reset endpoints with throttling and non-enumerating responses.
-- Staff invitation creation, invitation acceptance, role assignment, activation/deactivation, branch assignment, revocation and business-scoped team listing.\n- Per-business role permission matrix for administrator, manager, cashier and staff roles, with owner-only permission editing and server-side enforcement.\n- Role hierarchy prevents staff from inviting or promoting users to an equal or higher access level.
+- Staff invitation creation, invitation acceptance, role assignment, activation/deactivation, branch assignment, revocation and business-scoped team listing.
+- Per-business role permission matrix for administrator, manager, cashier and staff roles, with owner-only permission editing and server-side enforcement.
+- Role hierarchy prevents staff from inviting or promoting users to an equal or higher access level.
 - SMTP-capable mail configuration for invitations and password recovery.
 - Initial migrations for businesses, users, branches, branch assignments, Sanctum tokens, sessions, cache and staff invitations.
 - GitHub Actions CI for frontend typecheck/build and backend tests.
@@ -72,7 +74,11 @@ Authenticated:
 - `GET|POST /api/v1/branches`
 - `PUT /api/v1/branches/{branch}`
 - `GET /api/v1/staff`
-- `POST /api/v1/staff/invitations`\n- `PATCH /api/v1/staff/{staff}`\n- `DELETE /api/v1/staff/invitations/{invitation}`\n- `GET /api/v1/permissions/me`\n- `GET|PUT /api/v1/permissions`
+- `POST /api/v1/staff/invitations`
+- `PATCH /api/v1/staff/{staff}`
+- `DELETE /api/v1/staff/invitations/{invitation}`
+- `GET /api/v1/permissions/me`
+- `GET|PUT /api/v1/permissions`
 
 ## Mail configuration
 
