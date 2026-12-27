@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Support\PaydockPermissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -12,17 +13,14 @@ class BranchController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $branches = Branch::query()
-            ->where('business_id', $request->user()->business_id)
-            ->orderBy('name')
-            ->get();
-
-        return response()->json(['branches' => $branches]);
+        return response()->json([
+            'branches' => Branch::query()->where('business_id', $request->user()->business_id)->orderBy('name')->get(),
+        ]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, PaydockPermissions $permissions): JsonResponse
     {
-        abort_unless(in_array($request->user()->role, ['owner', 'admin'], true), 403);
+        abort_unless($permissions->allows($request->user(), 'branches.manage'), 403);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -44,10 +42,10 @@ class BranchController extends Controller
         return response()->json(['branch' => $branch], 201);
     }
 
-    public function update(Request $request, Branch $branch): JsonResponse
+    public function update(Request $request, Branch $branch, PaydockPermissions $permissions): JsonResponse
     {
         abort_unless($branch->business_id === $request->user()->business_id, 404);
-        abort_unless(in_array($request->user()->role, ['owner', 'admin'], true), 403);
+        abort_unless($permissions->allows($request->user(), 'branches.manage'), 403);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
