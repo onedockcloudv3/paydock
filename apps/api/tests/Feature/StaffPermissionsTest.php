@@ -103,4 +103,33 @@ class StaffPermissionsTest extends TestCase
         $this->actingAs($admin)->patchJson('/api/v1/staff/'.$staff->id, ['role' => 'admin'])->assertForbidden();
     }
 
+    public function test_invitation_acceptance_creates_account_and_assigns_all_branches_when_unrestricted(): void
+    {
+        $business = $this->business();
+        $branch = Branch::create(['business_id' => $business->id, 'name' => 'Main', 'code' => 'MAIN', 'country_code' => 'GB', 'timezone' => 'Europe/London']);
+        $owner = User::create(['business_id' => $business->id, 'name' => 'Owner', 'email' => 'owner@example.test', 'password' => 'a-strong-password', 'role' => 'owner']);
+        $token = 'a-secure-one-time-invitation-token';
+        StaffInvitation::create([
+            'business_id' => $business->id,
+            'branch_id' => null,
+            'invited_by' => $owner->id,
+            'name' => 'New Cashier',
+            'email' => 'new-cashier@example.test',
+            'role' => 'cashier',
+            'token_hash' => hash('sha256', $token),
+            'expires_at' => now()->addDays(7),
+        ]);
+
+        $this->postJson('/api/v1/invitations/accept', [
+            'token' => $token,
+            'password' => 'a-new-secure-password',
+            'password_confirmation' => 'a-new-secure-password',
+        ])->assertOk();
+
+        $newUser = User::where('email', 'new-cashier@example.test')->firstOrFail();
+        $this->assertSame('cashier', $newUser->role);
+        $this->assertDatabaseHas('branch_user', ['user_id' => $newUser->id, 'branch_id' => $branch->id]);
+        $this->assertDatabaseHas('staff_invitations', ['email' => 'new-cashier@example.test', 'accepted_at' => now()]);
+    }
+
 }
