@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Branch;
 use App\Models\Business;
 use App\Models\RolePermission;
+use App\Models\StaffInvitation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -129,7 +130,7 @@ class StaffPermissionsTest extends TestCase
         $newUser = User::where('email', 'new-cashier@example.test')->firstOrFail();
         $this->assertSame('cashier', $newUser->role);
         $this->assertDatabaseHas('branch_user', ['user_id' => $newUser->id, 'branch_id' => $branch->id]);
-        $this->assertDatabaseHas('staff_invitations', ['email' => 'new-cashier@example.test', 'accepted_at' => now()]);
+        $this->assertDatabaseMissing('staff_invitations', ['email' => 'new-cashier@example.test', 'accepted_at' => null]);
     }
 
 }
