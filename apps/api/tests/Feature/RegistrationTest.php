@@ -14,7 +14,7 @@ class RegistrationTest extends TestCase
 
     public function test_registration_creates_business_owner_and_main_branch(): void
     {
-        $response = $this->postJson('/api/v1/register', [
+        $response = $this->withHeader('Origin', 'http://localhost:5173')->postJson('/api/v1/register', [
             'name' => 'Alex Example',
             'email' => 'alex@example.test',
             'password' => 'a-strong-password-123',
