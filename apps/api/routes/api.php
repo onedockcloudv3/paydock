@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\BranchController;
+use App\Http\Controllers\Api\V1\BusinessController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/v1/status', fn () => response()->json([
@@ -10,6 +13,17 @@ Route::get('/v1/status', fn () => response()->json([
     'api_version' => 'v1',
 ]));
 
-Route::middleware('auth:sanctum')->prefix('v1')->group(function (): void {
-    Route::get('/me', fn (\Illuminate\Http\Request $request) => $request->user());
+Route::prefix('v1')->group(function (): void {
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+
+    Route::middleware('auth:sanctum')->group(function (): void {
+        Route::post('/logout', [AuthController::class, 'logout']);
+        Route::get('/me', [AuthController::class, 'me']);
+        Route::get('/business', [BusinessController::class, 'show']);
+        Route::put('/business', [BusinessController::class, 'update']);
+        Route::get('/branches', [BranchController::class, 'index']);
+        Route::post('/branches', [BranchController::class, 'store']);
+        Route::put('/branches/{branch}', [BranchController::class, 'update']);
+    });
 });
