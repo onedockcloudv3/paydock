@@ -31,6 +31,6 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/branches', [BranchController::class, 'store']);
         Route::put('/branches/{branch}', [BranchController::class, 'update']);
         Route::get('/staff', [StaffController::class, 'index']);
-        Route::post('/staff/invitations', [StaffController::class, 'invite'])->middleware('throttle:10,1');
+        Route::post('/staff/invitations', [StaffController::class, 'invite'])->middleware('throttle:10,1');\n        Route::patch('/staff/{staff}', [StaffController::class, 'update']);\n        Route::delete('/staff/invitations/{invitation}', [StaffController::class, 'revokeInvitation']);\n        Route::get('/permissions', [PermissionController::class, 'show']);\n        Route::put('/permissions', [PermissionController::class, 'update']);
     });
 });
