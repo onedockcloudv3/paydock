@@ -26,7 +26,7 @@ class StaffPermissionsTest extends TestCase
         $this->actingAs($owner)->putJson('/api/v1/permissions', [
             'role' => 'cashier',
             'permissions' => ['pos.access' => true, 'pos.refund' => true, 'products.manage' => false],
-        ])->assertOk()->assertJsonPath('matrix.cashier.pos.refund.allowed', true);
+        ])->assertOk()->assertJsonFragment(['pos.refund' => ['label' => 'Process refunds', 'allowed' => true, 'custom' => true]]);
 
         $this->assertDatabaseHas('role_permissions', [
             'business_id' => $business->id,
