@@ -7,17 +7,19 @@ use App\Models\Branch;
 use App\Models\StaffInvitation;
 use App\Models\User;
 use App\Notifications\StaffInvitationNotification;
+use App\Support\PaydockPermissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class StaffController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, PaydockPermissions $permissions): JsonResponse
     {
-        abort_unless(in_array($request->user()->role, ['owner', 'admin'], true), 403);
+        abort_unless($permissions->allows($request->user(), 'staff.view'), 403);
 
         return response()->json([
             'staff' => User::query()->where('business_id', $request->user()->business_id)
@@ -25,13 +27,13 @@ class StaffController extends Controller
                 ->with('branches:id,name,code')->orderBy('name')->get(),
             'invitations' => StaffInvitation::query()->where('business_id', $request->user()->business_id)
                 ->whereNull('accepted_at')->where('expires_at', '>', now())
-                ->select(['id', 'name', 'email', 'role', 'expires_at'])->latest()->get(),
+                ->select(['id', 'name', 'email', 'role', 'branch_id', 'expires_at'])->latest()->get(),
         ]);
     }
 
-    public function invite(Request $request): JsonResponse
+    public function invite(Request $request, PaydockPermissions $permissions): JsonResponse
     {
-        abort_unless(in_array($request->user()->role, ['owner', 'admin'], true), 403);
+        abort_unless($permissions->allows($request->user(), 'staff.invite'), 403);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -40,8 +42,14 @@ class StaffController extends Controller
             'branch_id' => ['nullable', 'integer'],
         ]);
 
+        if ($request->user()->role !== 'owner') {
+            abort_if($data['role'] === 'admin', 403, 'Only the business owner can invite administrators.');
+        }
+
         $email = strtolower($data['email']);
         abort_if(User::where('email', $email)->exists(), 422, 'An account already exists for this email address.');
+        abort_if(StaffInvitation::where('business_id', $request->user()->business_id)->where('email', $email)->whereNull('accepted_at')->where('expires_at', '>', now())->exists(), 422, 'An active invitation already exists for this email address.');
+
         $branch = null;
         if (! empty($data['branch_id'])) {
             $branch = Branch::where('business_id', $request->user()->business_id)->findOrFail($data['branch_id']);
@@ -62,7 +70,58 @@ class StaffController extends Controller
         $url = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:5173')), '/').'/accept-invitation?token='.urlencode($plainToken);
         Notification::route('mail', $email)->notify(new StaffInvitationNotification($request->user()->business->name, $url, $data['role']));
 
-        return response()->json(['message' => 'Invitation created and email queued for delivery.', 'invitation' => $invitation->only(['id', 'name', 'email', 'role', 'expires_at'])], 201);
+        return response()->json(['message' => 'Invitation created and email sent.', 'invitation' => $invitation->only(['id', 'name', 'email', 'role', 'expires_at'])], 201);
+    }
+
+    public function update(Request $request, User $staff, PaydockPermissions $permissions): JsonResponse
+    {
+        abort_unless($permissions->allows($request->user(), 'staff.manage'), 403);
+        abort_unless($staff->business_id === $request->user()->business_id, 404);
+        abort_if($staff->role === 'owner', 403, 'The business owner account cannot be modified here.');
+        abort_if($staff->id === $request->user()->id, 403, 'You cannot change your own staff access.');
+
+        if ($request->user()->role !== 'owner') {
+            abort_if($staff->role === 'admin', 403, 'Only the owner can manage an administrator.');
+        }
+
+        $data = $request->validate([
+            'role' => ['sometimes', 'required', Rule::in(['admin', 'manager', 'cashier', 'staff'])],
+            'is_active' => ['sometimes', 'boolean'],
+            'branch_ids' => ['sometimes', 'array'],
+            'branch_ids.*' => ['integer', 'distinct'],
+        ]);
+
+        if ($request->user()->role !== 'owner' && ($data['role'] ?? null) === 'admin') {
+            abort(403, 'Only the owner can promote an administrator.');
+        }
+
+        if (array_key_exists('branch_ids', $data)) {
+            $validCount = Branch::where('business_id', $request->user()->business_id)
+                ->whereIn('id', $data['branch_ids'])->count();
+            abort_if($validCount !== count($data['branch_ids']), 422, 'One or more selected branches do not belong to this business.');
+        }
+
+        DB::transaction(function () use ($staff, $data): void {
+            $staff->update(array_intersect_key($data, array_flip(['role', 'is_active'])));
+            if (array_key_exists('branch_ids', $data)) {
+                $staff->branches()->sync($data['branch_ids']);
+            }
+        });
+
+        return response()->json([
+            'message' => 'Staff access updated.',
+            'staff' => $staff->fresh()->load('branches:id,name,code')->only(['id', 'name', 'email', 'role', 'is_active', 'branches']),
+        ]);
+    }
+
+    public function revokeInvitation(Request $request, StaffInvitation $invitation, PaydockPermissions $permissions): JsonResponse
+    {
+        abort_unless($permissions->allows($request->user(), 'staff.manage'), 403);
+        abort_unless($invitation->business_id === $request->user()->business_id, 404);
+        abort_if($invitation->accepted_at, 409, 'This invitation has already been accepted.');
+        $invitation->delete();
+
+        return response()->json(['message' => 'Invitation revoked.']);
     }
 
     public function accept(Request $request): JsonResponse
@@ -72,23 +131,28 @@ class StaffController extends Controller
             'password' => ['required', 'string', 'min:10', 'confirmed'],
         ]);
 
-        $invitation = StaffInvitation::where('token_hash', hash('sha256', $data['token']))
-            ->whereNull('accepted_at')->where('expires_at', '>', now())->firstOrFail();
-        abort_if(User::where('email', $invitation->email)->exists(), 409, 'An account already exists for this email address.');
+        $user = DB::transaction(function () use ($data): User {
+            $invitation = StaffInvitation::where('token_hash', hash('sha256', $data['token']))
+                ->whereNull('accepted_at')->where('expires_at', '>', now())->lockForUpdate()->firstOrFail();
 
-        $user = User::create([
-            'business_id' => $invitation->business_id,
-            'name' => $invitation->name,
-            'email' => $invitation->email,
-            'password' => $data['password'],
-            'role' => $invitation->role,
-            'is_active' => true,
-        ]);
-        if ($invitation->branch_id) {
-            $user->branches()->attach($invitation->branch_id);
-        }
-        $invitation->update(['accepted_at' => now()]);
+            abort_if(User::where('email', $invitation->email)->exists(), 409, 'An account already exists for this email address.');
 
-        return response()->json(['message' => 'Invitation accepted. You can now sign in.']);
+            $user = User::create([
+                'business_id' => $invitation->business_id,
+                'name' => $invitation->name,
+                'email' => $invitation->email,
+                'password' => $data['password'],
+                'role' => $invitation->role,
+                'is_active' => true,
+            ]);
+            if ($invitation->branch_id) {
+                $user->branches()->attach($invitation->branch_id);
+            }
+            $invitation->update(['accepted_at' => now()]);
+
+            return $user;
+        });
+
+        return response()->json(['message' => 'Invitation accepted. You can now sign in.', 'email' => $user->email]);
     }
 }
