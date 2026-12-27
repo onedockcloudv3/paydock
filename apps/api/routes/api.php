@@ -35,7 +35,7 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/staff/invitations', [StaffController::class, 'invite'])->middleware('throttle:10,1');
         Route::patch('/staff/{staff}', [StaffController::class, 'update']);
         Route::delete('/staff/invitations/{invitation}', [StaffController::class, 'revokeInvitation']);
-        Route::get('/permissions', [PermissionController::class, 'show']);
+        Route::get('/permissions/me', [PermissionController::class, 'mine']);\n        Route::get('/permissions', [PermissionController::class, 'show']);
         Route::put('/permissions', [PermissionController::class, 'update']);
     });
 });
