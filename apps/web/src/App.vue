@@ -1,111 +1,33 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import {
-  Activity, ArrowDownRight, ArrowUpRight, Bell, ChevronDown, CircleHelp,
-  Command, CreditCard, LayoutDashboard, Package, Search, Settings2, ShieldCheck,
-  ShoppingBag, Store, Users, Warehouse, Zap
-} from 'lucide-vue-next'
-
-const activeNav = ref('Overview')
-const search = ref('')
-const greeting = computed(() => {
-  const hour = new Date().getHours()
-  return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-})
-
-const navigation = [
-  { label: 'Overview', icon: LayoutDashboard, section: 'WORKSPACE' },
-  { label: 'Point of sale', icon: ShoppingBag, section: 'WORKSPACE' },
-  { label: 'Products', icon: Package, section: 'WORKSPACE' },
-  { label: 'Inventory', icon: Warehouse, section: 'WORKSPACE' },
-  { label: 'Customers', icon: Users, section: 'MANAGE' },
-  { label: 'Branches', icon: Store, section: 'MANAGE' },
-  { label: 'Payments', icon: CreditCard, section: 'MANAGE' },
-  { label: 'Settings', icon: Settings2, section: 'SYSTEM' },
-]
-const metrics = [
-  { label: 'Gross sales', value: '£0.00', note: 'Sales will appear here', icon: ArrowUpRight, trend: 'neutral' },
-  { label: 'Orders', value: '0', note: 'No orders recorded yet', icon: ShoppingBag, trend: 'neutral' },
-  { label: 'Active products', value: '0', note: 'Your catalogue starts here', icon: Package, trend: 'neutral' },
-  { label: 'Customers', value: '0', note: 'Customer records', icon: Users, trend: 'neutral' },
-]
+import {computed,onMounted,ref} from 'vue'
+import {Activity,ArrowUpRight,Bell,Building2,Check,ChevronDown,LayoutDashboard,LogOut,MapPin,Menu,Plus,Settings2,ShieldCheck,ShoppingBag,Store,Users,Warehouse,X} from 'lucide-vue-next'
+import {api,csrf} from './lib/api'
+type Branch={id:number;name:string;code:string;city?:string;country_code:string;is_active:boolean}
+type Business={id:number;name:string;legal_name?:string;email?:string;phone?:string;timezone:string;currency:string;country_code:string}
+type User={id:number;name:string;email:string;role:string;business:Business;branches:Branch[]}
+const user=ref<User|null>(null),business=ref<Business|null>(null),branches=ref<Branch[]>([])
+const loading=ref(true),busy=ref(false),mode=ref<'login'|'register'>('login'),active=ref('Overview'),error=ref(''),notice=ref(''),showBranch=ref(false)
+const login=ref({email:'',password:''}),reg=ref({name:'',email:'',password:'',password_confirmation:'',business_name:'',country_code:'GB',currency:'GBP'})
+const branch=ref({name:'',code:'',city:'',country_code:'GB',timezone:'Europe/London'})
+const settings=ref({name:'',legal_name:'',email:'',phone:'',timezone:'Europe/London',currency:'GBP',country_code:'GB'})
+const greeting=computed(()=>new Date().getHours()<12?'Good morning':new Date().getHours()<18?'Good afternoon':'Good evening')
+const nav=[{label:'Overview',icon:LayoutDashboard},{label:'Point of sale',icon:ShoppingBag,soon:true},{label:'Products',icon:Warehouse,soon:true},{label:'Inventory',icon:Warehouse,soon:true},{label:'Customers',icon:Users,soon:true},{label:'Branches',icon:Store},{label:'Payments',icon:ShoppingBag,soon:true},{label:'Settings',icon:Settings2}]
+async function loadBranches(){const r=await api<{branches:Branch[]}>('/api/v1/branches');branches.value=r.branches}
+async function refresh(){try{const r=await api<{user:User}>('/api/v1/me');user.value=r.user;business.value=r.user.business;settings.value={name:r.user.business.name,legal_name:r.user.business.legal_name||'',email:r.user.business.email||'',phone:r.user.business.phone||'',timezone:r.user.business.timezone,currency:r.user.business.currency,country_code:r.user.business.country_code};await loadBranches()}catch{user.value=null}finally{loading.value=false}}
+async function authenticate(){busy.value=true;error.value='';notice.value='';try{await csrf();if(mode.value==='register'){const r=await api<{user:User}>('/api/v1/register',{method:'POST',body:JSON.stringify(reg.value)});user.value=r.user}else{const r=await api<{user:User}>('/api/v1/login',{method:'POST',body:JSON.stringify(login.value)});user.value=r.user}await refresh();notice.value='Your Paydock workspace is ready.'}catch(e){error.value=e instanceof Error?e.message:'Unable to sign in.'}finally{busy.value=false}}
+async function signout(){busy.value=true;try{await api('/api/v1/logout',{method:'POST'});user.value=null;mode.value='login'}catch(e){error.value=e instanceof Error?e.message:'Unable to sign out.'}finally{busy.value=false}}
+async function saveSettings(){busy.value=true;error.value='';try{const r=await api<{business:Business}>('/api/v1/business',{method:'PUT',body:JSON.stringify(settings.value)});business.value=r.business;notice.value='Business details saved.'}catch(e){error.value=e instanceof Error?e.message:'Unable to save.'}finally{busy.value=false}}
+async function addBranch(){busy.value=true;error.value='';try{await api('/api/v1/branches',{method:'POST',body:JSON.stringify(branch.value)});await loadBranches();showBranch.value=false;branch.value={name:'',code:'',city:'',country_code:business.value?.country_code||'GB',timezone:business.value?.timezone||'Europe/London'};notice.value='Branch created.'}catch(e){error.value=e instanceof Error?e.message:'Unable to create branch.'}finally{busy.value=false}}
+onMounted(refresh)
 </script>
-
 <template>
-  <div class="app-shell">
-    <aside class="sidebar">
-      <div class="brand">
-        <img class="brand-logo" src="/paydock-mark.svg" alt="Paydock" />
-        <div class="brand-copy"><strong>paydock</strong><span>BY DOS · DIGITAL ORIGIN STUDIOS</span></div>
-      </div>
-      <button class="business-switch">
-        <div class="business-icon"><Store :size="17" /></div>
-        <div class="business-copy"><strong>Your business</strong><span>Set up your workspace</span></div>
-        <ChevronDown :size="15" class="muted" />
-      </button>
-      <div v-for="section in ['WORKSPACE', 'MANAGE', 'SYSTEM']" :key="section" class="nav-section">
-        <p class="nav-heading">{{ section }}</p>
-        <button v-for="item in navigation.filter(n => n.section === section)" :key="item.label"
-          class="nav-item" :class="{ active: activeNav === item.label }" @click="activeNav = item.label">
-          <component :is="item.icon" :size="18" :stroke-width="1.8" />
-          <span>{{ item.label }}</span>
-          <span v-if="item.label === 'Point of sale'" class="soon">SOON</span>
-        </button>
-      </div>
-      <div class="sidebar-bottom">
-        <div class="secure-note"><ShieldCheck :size="17" /><span>Business workspace<br /><b>Secure foundation</b></span></div>
-        <button class="nav-item"><CircleHelp :size="18" /><span>Help & support</span></button>
-        <div class="profile"><div class="avatar">DOS</div><div><strong>Workspace owner</strong><span>Administrator</span></div><ChevronDown :size="15" /></div>
-      </div>
-    </aside>
-
-    <main class="main-area">
-      <header class="topbar">
-        <div class="breadcrumbs"><span>Workspace</span><span class="slash">/</span><strong>{{ activeNav }}</strong></div>
-        <div class="top-actions">
-          <label class="search-box"><Search :size="16" /><input v-model="search" placeholder="Search anything..." /><kbd>⌘ K</kbd></label>
-          <button class="icon-button" aria-label="Notifications"><Bell :size="18" /><i /></button>
-          <div class="top-avatar">D</div>
-        </div>
-      </header>
-
-      <div class="content">
-        <div class="welcome-row">
-          <div><div class="eyebrow"><span class="live-dot"></span> YOUR BUSINESS, IN ONE PLACE</div>
-            <h1>{{ greeting }}<span class="heading-dot">.</span></h1>
-            <p>Your Paydock workspace is ready for its first setup.</p>
-          </div>
-          <button class="primary-button" @click="activeNav = 'Settings'"><Zap :size="16" /> Complete setup</button>
-        </div>
-
-        <div class="setup-banner">
-          <div class="setup-icon"><Command :size="21" /></div>
-          <div class="setup-text"><strong>Welcome to Paydock</strong><span>Let's get your business ready. Add your business details, create your first branch and invite your team.</span></div>
-          <button class="banner-action" @click="activeNav = 'Settings'">Start setup <ArrowUpRight :size="15" /></button>
-        </div>
-
-        <div class="section-title"><div><h2>Business overview</h2><p>A snapshot of your workspace activity</p></div><button class="date-filter">Today <ChevronDown :size="14" /></button></div>
-        <div class="metric-grid">
-          <article v-for="metric in metrics" :key="metric.label" class="metric-card">
-            <div class="metric-top"><span>{{ metric.label }}</span><div class="metric-icon"><component :is="metric.icon" :size="17" /></div></div>
-            <strong class="metric-value">{{ metric.value }}</strong><span class="metric-note">{{ metric.note }}</span>
-          </article>
-        </div>
-
-        <div class="lower-grid">
-          <section class="panel activity-panel"><div class="panel-heading"><div><h3>Activity</h3><p>Your latest business activity</p></div><button class="quiet-button">View all <ArrowUpRight :size="14" /></button></div>
-            <div class="empty-state"><div class="empty-icon"><Activity :size="22" /></div><strong>No activity yet</strong><span>Once your business starts trading, activity will appear here.</span></div>
-          </section>
-          <section class="panel checklist-panel"><div class="panel-heading"><div><h3>Getting started</h3><p>Your setup checklist</p></div><span class="progress-label">0 of 4</span></div>
-            <div class="progress-track"><span /></div>
-            <div class="check-row"><span class="check-circle">1</span><div><strong>Add business details</strong><span>Business name, address and currency</span></div><ArrowDownRight :size="16" /></div>
-            <div class="check-row"><span class="check-circle">2</span><div><strong>Create your first branch</strong><span>Set up your first trading location</span></div><ArrowDownRight :size="16" /></div>
-            <div class="check-row"><span class="check-circle">3</span><div><strong>Invite your team</strong><span>Add staff and assign permissions</span></div><ArrowDownRight :size="16" /></div>
-            <div class="check-row"><span class="check-circle">4</span><div><strong>Configure preferences</strong><span>Tax, receipts and regional settings</span></div><ArrowDownRight :size="16" /></div>
-          </section>
-        </div>
-        <footer class="footer"><span>© {{ new Date().getFullYear() }} Paydock by DOS — Digital Origin Studios</span><span>Phase 1 · Foundation preview</span></footer>
-      </div>
-    </main>
-  </div>
+<div v-if="loading" class="loading-screen"><div class="brand-mark">P</div><span>Loading Paydock…</span></div>
+<div v-else-if="!user" class="auth-shell"><div class="auth-brand"><img src="/paydock-logo-dark.svg" alt="Paydock by DOS"/><span>RETAIL MANAGEMENT, SIMPLIFIED.</span></div><section class="auth-card"><div class="auth-kicker"><i/> PAYDOCK WORKSPACE</div><h1>{{mode==='register'?'Create your business':'Welcome back'}}<b>.</b></h1><p>{{mode==='register'?'Set up your business account and first branch.':'Sign in to manage your business.'}}</p><div v-if="error" class="alert error">{{error}}</div><form @submit.prevent="authenticate"><template v-if="mode==='register'"><label>Your name<input v-model="reg.name" required autocomplete="name"/></label><label>Business name<input v-model="reg.business_name" required/></label></template><label>Email address<input v-model="mode==='register'?reg.email:login.email" type="email" required autocomplete="email"/></label><label>Password<input v-model="mode==='register'?reg.password:login.password" type="password" required :minlength="mode==='register'?10:undefined" autocomplete="current-password"/></label><label v-if="mode==='register'">Confirm password<input v-model="reg.password_confirmation" type="password" required minlength="10"/></label><div v-if="mode==='register'" class="form-grid"><label>Country<select v-model="reg.country_code"><option value="GB">United Kingdom</option><option value="US">United States</option><option value="IE">Ireland</option><option value="AU">Australia</option><option value="CA">Canada</option></select></label><label>Currency<select v-model="reg.currency"><option>GBP</option><option>USD</option><option>EUR</option><option>AUD</option><option>CAD</option></select></label></div><button class="primary-button full" :disabled="busy">{{busy?'Please wait…':mode==='register'?'Create business workspace':'Sign in'}} <ArrowUpRight :size="16"/></button></form><div class="auth-switch">{{mode==='register'?'Already registered?':'New to Paydock?'}} <button @click="mode=mode==='register'?'login':'register';error=''">{{mode==='register'?'Sign in':'Create an account'}}</button></div></section><footer class="auth-footer">© {{new Date().getFullYear()}} Paydock by DOS — Digital Origin Studios</footer></div>
+<div v-else class="app-shell"><aside class="sidebar"><div class="brand"><img class="brand-logo" src="/paydock-mark.svg" alt="Paydock"/><div class="brand-copy"><strong>paydock</strong><span>BY DOS · DIGITAL ORIGIN STUDIOS</span></div></div><div class="business-switch"><div class="business-icon"><Building2 :size="17"/></div><div class="business-copy"><strong>{{business?.name}}</strong><span>{{branches.length}} branches</span></div><ChevronDown :size="15"/></div><div class="nav-section"><p class="nav-heading">WORKSPACE</p><button v-for="n in nav.slice(0,4)" :key="n.label" class="nav-item" :class="{active:active===n.label}" @click="active=n.label"><component :is="n.icon" :size="18"/><span>{{n.label}}</span><small v-if="n.soon">SOON</small></button></div><div class="nav-section"><p class="nav-heading">MANAGE</p><button v-for="n in nav.slice(4,7)" :key="n.label" class="nav-item" :class="{active:active===n.label}" @click="active=n.label"><component :is="n.icon" :size="18"/><span>{{n.label}}</span><small v-if="n.soon">SOON</small></button></div><div class="nav-section"><p class="nav-heading">SYSTEM</p><button class="nav-item" :class="{active:active==='Settings'}" @click="active='Settings'"><Settings2 :size="18"/><span>Settings</span></button></div><div class="sidebar-bottom"><div class="secure-note"><ShieldCheck :size="17"/><span>Business workspace<br/><b>Secure foundation</b></span></div><div class="profile"><div class="avatar">{{user.name.slice(0,1)}}</div><div><strong>{{user.name}}</strong><span>{{user.role}}</span></div><button @click="signout" aria-label="Sign out"><LogOut :size="16"/></button></div></div></aside>
+<main class="main-area"><header class="topbar"><div class="breadcrumbs">Workspace <span>/</span><strong>{{active}}</strong></div><div class="top-actions"><button class="icon-button"><Bell :size="18"/></button><div class="top-avatar">{{user.name.slice(0,1)}}</div></div></header><div class="content"><div v-if="error" class="alert error">{{error}}</div><div v-if="notice" class="alert success"><Check :size="15"/>{{notice}}<button @click="notice=''"><X :size="14"/></button></div>
+<template v-if="active==='Overview'"><div class="welcome-row"><div><div class="eyebrow"><i/> YOUR BUSINESS, IN ONE PLACE</div><h1>{{greeting}}<b>.</b></h1><p>Your Paydock workspace is ready. Let's get your business trading.</p></div><button class="primary-button" @click="active='Settings'"><Settings2 :size="16"/> Business settings</button></div><div class="setup-banner"><div class="setup-icon"><ShieldCheck :size="21"/></div><div class="setup-text"><strong>Welcome to Paydock, {{user.name.split(' ')[0]}}</strong><span>Your business account and main branch have been created. Add locations and configure your business preferences.</span></div><button class="banner-action" @click="active='Branches'">Manage branches <ArrowUpRight :size="15"/></button></div><div class="section-title"><div><h2>Business overview</h2><p>A snapshot of your workspace activity</p></div><span class="date-filter">Today</span></div><div class="metric-grid"><article class="metric-card"><span>Gross sales</span><strong>£0.00</strong><small>Sales will appear here</small></article><article class="metric-card"><span>Orders</span><strong>0</strong><small>No orders recorded yet</small></article><article class="metric-card"><span>Branches</span><strong>{{branches.length}}</strong><small>Trading locations</small></article><article class="metric-card"><span>Team members</span><strong>1</strong><small>Staff accounts</small></article></div><div class="lower-grid"><section class="panel"><div class="panel-heading"><div><h3>Recent activity</h3><p>Your latest business activity</p></div></div><div class="empty-state"><Activity :size="23"/><strong>No activity yet</strong><span>Sales and stock activity will appear here when trading starts.</span></div></section><section class="panel"><div class="panel-heading"><div><h3>Getting started</h3><p>Business setup checklist</p></div><span>2 of 4</span></div><div class="progress-track"><span style="width:50%"/></div><div class="check-row done"><Check :size="16"/> Business account created</div><div class="check-row done"><Check :size="16"/> Main branch created</div><div class="check-row" @click="active='Branches'">3. Add more branches <ArrowUpRight :size="15"/></div><div class="check-row" @click="active='Settings'">4. Confirm preferences <ArrowUpRight :size="15"/></div></section></div></template>
+<template v-else-if="active==='Branches'"><div class="page-heading"><div><div class="eyebrow">BUSINESS MANAGEMENT</div><h1>Branches<b>.</b></h1><p>Manage your business locations and trading details.</p></div><button class="primary-button" @click="showBranch=!showBranch"><Plus :size="16"/> Add branch</button></div><section v-if="showBranch" class="panel form-panel"><div class="panel-heading"><div><h3>Create a branch</h3><p>Add another trading location.</p></div><button class="icon-button" @click="showBranch=false"><X :size="15"/></button></div><form class="settings-form" @submit.prevent="addBranch"><div class="form-grid"><label>Branch name<input v-model="branch.name" required/></label><label>Branch code<input v-model="branch.code" required maxlength="32"/></label><label>City<input v-model="branch.city"/></label><label>Country<select v-model="branch.country_code"><option value="GB">United Kingdom</option><option value="US">United States</option><option value="IE">Ireland</option></select></label></div><button class="primary-button" :disabled="busy">{{busy?'Saving…':'Create branch'}}</button></form></section><section class="panel table-panel"><div class="panel-heading"><div><h3>Your locations</h3><p>{{branches.length}} registered branches</p></div></div><article v-for="b in branches" :key="b.id" class="branch-row"><div class="branch-icon"><MapPin :size="18"/></div><div class="branch-info"><strong>{{b.name}}</strong><span>{{b.code}} · {{b.city||'Location not specified'}} · {{b.country_code}}</span></div><span class="status-pill" :class="{inactive:!b.is_active}">{{b.is_active?'Active':'Inactive'}}</span></article></section></template>
+<template v-else-if="active==='Settings'"><div class="page-heading"><div><div class="eyebrow">WORKSPACE CONFIGURATION</div><h1>Business settings<b>.</b></h1><p>Manage your business identity and regional preferences.</p></div></div><section class="panel form-panel"><div class="panel-heading"><div><h3>Business details</h3><p>These details are used throughout Paydock.</p></div></div><form class="settings-form" @submit.prevent="saveSettings"><div class="form-grid"><label>Business name<input v-model="settings.name" required/></label><label>Legal name<input v-model="settings.legal_name"/></label><label>Business email<input v-model="settings.email" type="email"/></label><label>Phone<input v-model="settings.phone"/></label><label>Country<select v-model="settings.country_code"><option value="GB">United Kingdom</option><option value="US">United States</option><option value="IE">Ireland</option><option value="AU">Australia</option><option value="CA">Canada</option></select></label><label>Currency<select v-model="settings.currency"><option>GBP</option><option>USD</option><option>EUR</option><option>AUD</option><option>CAD</option></select></label><label>Timezone<input v-model="settings.timezone" required/></label></div><button class="primary-button" :disabled="busy">{{busy?'Saving…':'Save business details'}}</button></form></section><section class="panel account-panel"><h3>Your account</h3><p>{{user.email}} · {{user.role}}</p></section></template>
+<template v-else><div class="page-heading"><div class="eyebrow">COMING IN A FUTURE PHASE</div><h1>{{active}}<b>.</b></h1><p>This module will be enabled as Paydock development progresses.</p></div><section class="panel coming-panel"><ShoppingBag :size="25"/><h3>{{active}} is coming soon</h3><p>We're completing the business foundation before enabling this module.</p></section></template>
+<footer class="footer"><span>© {{new Date().getFullYear()}} Paydock by DOS — Digital Origin Studios</span><span>Phase 1 · Foundation</span></footer></div></main></div>
 </template>
