@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Support\PaydockPermissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -13,9 +14,9 @@ class BusinessController extends Controller
         return response()->json(['business' => $request->user()->business]);
     }
 
-    public function update(Request $request): JsonResponse
+    public function update(Request $request, PaydockPermissions $permissions): JsonResponse
     {
-        abort_unless(in_array($request->user()->role, ['owner', 'admin'], true), 403);
+        abort_unless($permissions->allows($request->user(), 'settings.manage'), 403);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:160'],
