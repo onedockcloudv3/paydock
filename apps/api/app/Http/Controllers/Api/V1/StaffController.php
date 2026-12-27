@@ -80,9 +80,8 @@ class StaffController extends Controller
         abort_if($staff->role === 'owner', 403, 'The business owner account cannot be modified here.');
         abort_if($staff->id === $request->user()->id, 403, 'You cannot change your own staff access.');
 
-        if ($request->user()->role !== 'owner') {
-            abort_if($staff->role === 'admin', 403, 'Only the owner can manage an administrator.');
-        }
+        $rank = ['staff' => 1, 'cashier' => 2, 'manager' => 3, 'admin' => 4, 'owner' => 5];
+        abort_if(($rank[$staff->role] ?? 5) >= ($rank[$request->user()->role] ?? 0), 403, 'You cannot modify an equal or higher access level.');
 
         $data = $request->validate([
             'role' => ['sometimes', 'required', Rule::in(['admin', 'manager', 'cashier', 'staff'])],
@@ -91,8 +90,8 @@ class StaffController extends Controller
             'branch_ids.*' => ['integer', 'distinct'],
         ]);
 
-        if ($request->user()->role !== 'owner' && ($data['role'] ?? null) === 'admin') {
-            abort(403, 'Only the owner can promote an administrator.');
+        if (isset($data['role'])) {
+            abort_if(($rank[$data['role']] ?? 5) >= ($rank[$request->user()->role] ?? 0), 403, 'You cannot assign an equal or higher access level.');
         }
 
         if (array_key_exists('branch_ids', $data)) {
