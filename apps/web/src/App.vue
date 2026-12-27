@@ -35,7 +35,7 @@ const metrics = [
   <div class="app-shell">
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-symbol">P</div>
+        <img class="brand-logo" src="/paydock-mark.svg" alt="Paydock" />
         <div class="brand-copy"><strong>paydock</strong><span>BY DOS · DIGITAL ORIGIN STUDIOS</span></div>
       </div>
       <button class="business-switch">
