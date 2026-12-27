@@ -2,7 +2,12 @@
   "name": "dos/paydock-api",
   "type": "project",
   "description": "Paydock POS API by DOS Digital Origin Studios",
-  "keywords": ["pos", "retail", "restaurant", "digital-origin-studios"],
+  "keywords": [
+    "pos",
+    "retail",
+    "restaurant",
+    "digital-origin-studios"
+  ],
   "license": "proprietary",
   "require": {
     "php": "^8.3",
@@ -34,7 +39,9 @@
       "@php artisan package:discover --ansi"
     ],
     "test": "@php artisan test",
-    "lint": "@php vendor/bin/pint --test"
+    "lint": "@php vendor/bin/pint --test",
+    "migrate:status": "@php artisan migrate:status --path=apps/api/database/migrations",
+    "migrate:production": "@php artisan migrate --force --path=apps/api/database/migrations"
   },
   "config": {
     "optimize-autoloader": true,
