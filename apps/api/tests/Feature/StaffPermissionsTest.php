@@ -81,4 +81,26 @@ class StaffPermissionsTest extends TestCase
 
         $this->actingAs($owner)->patchJson('/api/v1/staff/'.$otherStaff->id, ['is_active' => false])->assertNotFound();
     }
+    public function test_manager_cannot_invite_an_equal_or_higher_role(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $business = $this->business();
+        $manager = User::create(['business_id' => $business->id, 'name' => 'Manager', 'email' => 'manager@example.test', 'password' => 'a-strong-password', 'role' => 'manager']);
+
+        $this->actingAs($manager)->postJson('/api/v1/staff/invitations', [
+            'name' => 'Another Manager',
+            'email' => 'another-manager@example.test',
+            'role' => 'manager',
+        ])->assertForbidden();
+    }
+
+    public function test_admin_cannot_promote_a_staff_member_to_administrator(): void
+    {
+        $business = $this->business();
+        $admin = User::create(['business_id' => $business->id, 'name' => 'Admin', 'email' => 'admin@example.test', 'password' => 'a-strong-password', 'role' => 'admin']);
+        $staff = User::create(['business_id' => $business->id, 'name' => 'Staff', 'email' => 'staff@example.test', 'password' => 'a-strong-password', 'role' => 'staff']);
+
+        $this->actingAs($admin)->patchJson('/api/v1/staff/'.$staff->id, ['role' => 'admin'])->assertForbidden();
+    }
+
 }
