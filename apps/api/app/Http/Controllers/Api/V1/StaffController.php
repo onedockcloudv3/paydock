@@ -42,9 +42,8 @@ class StaffController extends Controller
             'branch_id' => ['nullable', 'integer'],
         ]);
 
-        if ($request->user()->role !== 'owner') {
-            abort_if($data['role'] === 'admin', 403, 'Only the business owner can invite administrators.');
-        }
+        $rank = ['staff' => 1, 'cashier' => 2, 'manager' => 3, 'admin' => 4, 'owner' => 5];
+        abort_if(($rank[$data['role']] ?? 5) >= ($rank[$request->user()->role] ?? 0), 403, 'You cannot invite someone with an equal or higher access level.');
 
         $email = strtolower($data['email']);
         abort_if(User::where('email', $email)->exists(), 422, 'An account already exists for this email address.');
