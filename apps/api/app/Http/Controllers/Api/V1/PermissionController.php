@@ -12,6 +12,16 @@ use Illuminate\Validation\Rule;
 
 class PermissionController extends Controller
 {
+    public function mine(Request $request, PaydockPermissions $permissions): JsonResponse
+    {
+        $effective = [];
+        foreach (array_keys(PaydockPermissions::DEFINITIONS) as $key) {
+            $effective[$key] = $permissions->allows($request->user(), $key);
+        }
+
+        return response()->json(['permissions' => $effective]);
+    }
+
     public function show(Request $request, PaydockPermissions $permissions): JsonResponse
     {
         abort_unless(in_array($request->user()->role, ['owner', 'admin'], true), 403);
