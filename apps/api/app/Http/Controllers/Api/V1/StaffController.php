@@ -147,6 +147,9 @@ class StaffController extends Controller
             ]);
             if ($invitation->branch_id) {
                 $user->branches()->attach($invitation->branch_id);
+            } else {
+                $branchIds = Branch::where('business_id', $invitation->business_id)->where('is_active', true)->pluck('id');
+                $user->branches()->sync($branchIds);
             }
             $invitation->update(['accepted_at' => now()]);
 
