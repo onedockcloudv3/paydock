@@ -323,7 +323,7 @@ onMounted(()=>{startAccept();refresh()})
 </article></section>
 <section v-else class="panel sales-list">
 <div v-if="orders.length" class="sales-table"><div class="sales-row sales-head"><span>Order</span><span>Date</span><span>Branch</span><span>Status</span><span>Total</span><span></span></div>
-<button v-for="order in orders" :key="order.id" class="sales-row" @click="viewOrder(order)"><strong>{{order.order_number}}</strong><span>{{new Date(order.created_at).toLocaleString()}</span><span>{{order.branch?.name||'—'}}</span><span><i :class="order.payment_status==='paid'?'paid':'pending'">{{order.payment_status}}</i></span><strong>{{formatCurrency(Number(order.total),order.currency)}}</strong><span class="sales-open">View receipt →</span></button></div>
+<button v-for="order in orders" :key="order.id" class="sales-row" @click="viewOrder(order)"><strong>{{order.order_number}}</strong><span>{{formatDateTime(order.created_at)}}</span><span>{{order.branch?.name||'—'}}</span><span><i :class="order.payment_status==='paid'?'paid':'pending'">{{order.payment_status}}</i></span><strong>{{formatCurrency(Number(order.total),order.currency)}}</strong><span class="sales-open">View receipt →</span></button></div>
 <div v-else class="empty-state"><History :size="25"/><strong>No sales recorded yet</strong><span>Completed POS orders will appear here.</span></div>
 </section>
 </template>
