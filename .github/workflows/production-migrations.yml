@@ -1,0 +1,57 @@
+name: Paydock Production Migrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "Type RUN to confirm applying pending migrations to production Neon"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paydock-production-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: inputs.confirm_production == 'RUN'
+    name: Apply pending production migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_pgsql, intl, bcmath, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress --no-dev --optimize-autoloader
+
+      - name: Check production migration status
+        env:
+          APP_ENV: production
+          APP_DEBUG: 'false'
+          APP_KEY: ${{ secrets.PAYDOCK_APP_KEY }}
+          DB_URL: ${{ secrets.PAYDOCK_PRODUCTION_DB_URL }}
+          SESSION_DRIVER: file
+          LOG_CHANNEL: stderr
+        run: composer migrate:status
+
+      - name: Apply pending migrations safely
+        env:
+          APP_ENV: production
+          APP_DEBUG: 'false'
+          APP_KEY: ${{ secrets.PAYDOCK_APP_KEY }}
+          DB_URL: ${{ secrets.PAYDOCK_PRODUCTION_DB_URL }}
+          SESSION_DRIVER: file
+          LOG_CHANNEL: stderr
+        run: composer migrate:production
