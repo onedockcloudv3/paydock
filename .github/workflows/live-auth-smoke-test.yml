@@ -22,7 +22,7 @@ jobs:
           set -euo pipefail
           BASE_URL="https://paydock-api.onrender.com"
           EMAIL="paydock-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.com"
-          PASSWORD="$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 24)Aa1!"
+          PASSWORD="$(openssl rand -hex 16)Aa1!"
           COOKIE_JAR="$(mktemp)"
           trap 'rm -f "$COOKIE_JAR"' EXIT
 
@@ -45,18 +45,27 @@ jobs:
           echo "Checking API status..."
           request 200 "$BASE_URL/api/v1/status" -H 'Accept: application/json'
 
+          echo "Initialising the stateful session and CSRF cookie..."
+          curl -sS -o /dev/null -c "$COOKIE_JAR" "$BASE_URL/sanctum/csrf-cookie"
+          XSRF_ENCODED="$(awk '$6 == "XSRF-TOKEN" {print $7}' "$COOKIE_JAR" | tail -n 1)"
+          if [[ -z "$XSRF_ENCODED" ]]; then
+            echo "::error::The API did not issue an XSRF-TOKEN cookie."
+            exit 1
+          fi
+          XSRF_TOKEN="$(python -c 'import sys,urllib.parse; print(urllib.parse.unquote(sys.argv[1]))' "$XSRF_ENCODED")"
+
           echo "Registering a uniquely named production test business and owner..."
           REGISTER_JSON="$(jq -n --arg name 'Paydock Production Smoke Test' --arg email "$EMAIL" --arg password "$PASSWORD" '{name:$name,email:$email,password:$password,password_confirmation:$password,business_name:"Paydock Production Smoke Test",country_code:"GB",currency:"GBP"}')"
           request 201 "$BASE_URL/api/v1/register" \
             -H 'Accept: application/json' -H 'Content-Type: application/json' \
-            -H "Origin: $BASE_URL" -H "Referer: $BASE_URL/" \
+            -H "Origin: $BASE_URL" -H "Referer: $BASE_URL/" -H "X-XSRF-TOKEN: $XSRF_TOKEN" \
             -b "$COOKIE_JAR" -c "$COOKIE_JAR" --data "$REGISTER_JSON"
 
           echo "Logging in with the newly registered account..."
           LOGIN_JSON="$(jq -n --arg email "$EMAIL" --arg password "$PASSWORD" '{email:$email,password:$password}')"
           request 200 "$BASE_URL/api/v1/login" \
             -H 'Accept: application/json' -H 'Content-Type: application/json' \
-            -H "Origin: $BASE_URL" -H "Referer: $BASE_URL/" \
+            -H "Origin: $BASE_URL" -H "Referer: $BASE_URL/" -H "X-XSRF-TOKEN: $XSRF_TOKEN" \
             -b "$COOKIE_JAR" -c "$COOKIE_JAR" --data "$LOGIN_JSON"
 
           echo "Checking protected /me endpoint..."
@@ -66,7 +75,7 @@ jobs:
 
           echo "Logging out..."
           request 200 "$BASE_URL/api/v1/logout" -X POST \
-            -H 'Accept: application/json' -H "Origin: $BASE_URL" -H "Referer: $BASE_URL/" \
+            -H 'Accept: application/json' -H "Origin: $BASE_URL" -H "Referer: $BASE_URL/" -H "X-XSRF-TOKEN: $XSRF_TOKEN" \
             -b "$COOKIE_JAR" -c "$COOKIE_JAR"
 
           echo "Confirming protected endpoint rejects the logged-out session..."
