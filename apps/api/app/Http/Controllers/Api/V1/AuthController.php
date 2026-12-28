@@ -11,6 +11,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Database\QueryException;
+use Throwable;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -26,8 +29,12 @@ class AuthController extends Controller
             'currency' => ['required', 'string', 'size:3'],
         ]);
 
-        [$user, $business] = DB::transaction(function () use ($data): array {
-            $business = Business::create([
+        $registrationStage = 'business_create';
+
+        try {
+            [$user, $business] = DB::transaction(function () use ($data, &$registrationStage): array {
+                $registrationStage = 'business_create';
+                $business = Business::create([
                 'name' => $data['business_name'],
                 'country_code' => strtoupper($data['country_code']),
                 'currency' => strtoupper($data['currency']),
@@ -35,7 +42,8 @@ class AuthController extends Controller
                 'is_active' => true,
             ]);
 
-            $user = User::create([
+                $registrationStage = 'user_create';
+                $user = User::create([
                 'business_id' => $business->id,
                 'name' => $data['name'],
                 'email' => strtolower($data['email']),
@@ -44,7 +52,8 @@ class AuthController extends Controller
                 'is_active' => true,
             ]);
 
-            $branch = Branch::create([
+                $registrationStage = 'branch_create';
+                $branch = Branch::create([
                 'business_id' => $business->id,
                 'name' => 'Main branch',
                 'code' => 'MAIN',
@@ -53,10 +62,27 @@ class AuthController extends Controller
                 'is_active' => true,
             ]);
 
-            $user->branches()->attach($branch->id);
+                $registrationStage = 'branch_user_attach';
+                $user->branches()->attach($branch->id);
 
-            return [$user, $business];
-        });
+                return [$user, $business];
+            });
+        } catch (Throwable $exception) {
+            $previous = $exception instanceof QueryException ? $exception->getPrevious() : $exception->getPrevious();
+            $errorInfo = $previous instanceof \\PDOException ? $previous->errorInfo : null;
+            $driverMessage = is_array($errorInfo) ? (string) ($errorInfo[2] ?? '') : '';
+            $driverMessage = preg_replace('/Key \\(.+?\\)=\\(.+?\\) already exists\\./i', 'Key ([redacted])=([redacted]) already exists.', $driverMessage);
+
+            Log::error('Paydock registration database failure', [
+                'stage' => $registrationStage,
+                'sqlstate' => is_array($errorInfo) ? ($errorInfo[0] ?? null) : (string) $exception->getCode(),
+                'driver_code' => is_array($errorInfo) ? ($errorInfo[1] ?? null) : null,
+                'driver_message' => $driverMessage,
+                'exception_class' => get_class($exception),
+            ]);
+
+            throw $exception;
+        }
 
         Auth::login($user);
         $request->session()->regenerate();
