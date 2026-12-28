@@ -11,6 +11,11 @@ return [
             'username' => env('DB_USERNAME', 'postgres'), 'password' => env('DB_PASSWORD', ''),
             'charset' => 'utf8', 'prefix' => '', 'prefix_indexes' => true,
             'search_path' => 'public', 'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Neon's pooled endpoint runs PgBouncer in transaction mode. Named prepared
+            // statements are released with an SQL DEALLOCATE that fails there, which
+            // aborts any open transaction (SQLSTATE 25P02). Send unnamed statements
+            // instead; values are still bound separately from the SQL.
+            'options' => extension_loaded('pdo_pgsql') ? [PDO::PGSQL_ATTR_DISABLE_PREPARES => true] : [],
         ],
         'mysql' => [
             'driver' => 'mysql', 'url' => env('DB_URL'), 'host' => env('DB_HOST', '127.0.0.1'),
