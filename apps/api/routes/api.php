@@ -1,12 +1,14 @@
 <?php
 
-use App\Http\Controllers\Api\V1\AuthController;
-use App\Http\Controllers\Api\V1\BranchController;
-use App\Http\Controllers\Api\V1\BusinessController;
-use App\Http\Controllers\Api\V1\PasswordResetController;
-use App\Http\Controllers\Api\V1\PermissionController;
-use App\Http\Controllers\Api\V1\StaffController;
-use Illuminate\Support\Facades\Route;
+use App\\Http\\Controllers\\Api\\V1\\AuthController;
+use App\\Http\\Controllers\\Api\\V1\\BranchController;
+use App\\Http\\Controllers\\Api\\V1\\BusinessController;
+use App\\Http\\Controllers\\Api\\V1\\InventoryController;
+use App\\Http\\Controllers\\Api\\V1\\PasswordResetController;
+use App\\Http\\Controllers\\Api\\V1\\PermissionController;
+use App\\Http\\Controllers\\Api\\V1\\ProductController;
+use App\\Http\\Controllers\\Api\\V1\\StaffController;
+use Illuminate\\Support\\Facades\\Route;
 
 Route::get('/v1/status', fn () => response()->json([
     'product' => 'Paydock',
@@ -26,7 +28,13 @@ Route::prefix('v1')->group(function (): void {
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
-        Route::get('/products', [ProductController::class, 'index']);\n        Route::post('/products', [ProductController::class, 'store']);\n        Route::put('/products/{product}', [ProductController::class, 'update']);\n        Route::get('/inventory', [InventoryController::class, 'index']);\n        Route::post('/inventory/adjustments', [InventoryController::class, 'adjust']);\n        Route::get('/inventory/movements', [InventoryController::class, 'movements']);\n        Route::get('/business', [BusinessController::class, 'show']);
+        Route::get('/products', [ProductController::class, 'index']);
+        Route::post('/products', [ProductController::class, 'store']);
+        Route::put('/products/{product}', [ProductController::class, 'update']);
+        Route::get('/inventory', [InventoryController::class, 'index']);
+        Route::post('/inventory/adjustments', [InventoryController::class, 'adjust']);
+        Route::get('/inventory/movements', [InventoryController::class, 'movements']);
+        Route::get('/business', [BusinessController::class, 'show']);
         Route::put('/business', [BusinessController::class, 'update']);
         Route::get('/branches', [BranchController::class, 'index']);
         Route::post('/branches', [BranchController::class, 'store']);
