@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use PDOException;
 use Illuminate\Database\QueryException;
 use Throwable;
 use Illuminate\Validation\ValidationException;
@@ -69,7 +70,7 @@ class AuthController extends Controller
             });
         } catch (Throwable $exception) {
             $previous = $exception->getPrevious();
-            $errorInfo = $previous instanceof \\PDOException ? $previous->errorInfo : null;
+            $errorInfo = $previous instanceof PDOException ? $previous->errorInfo : null;
             $driverMessage = is_array($errorInfo) ? (string) ($errorInfo[2] ?? '') : '';
             $driverMessage = preg_replace('/Key \\(.+?\\)=\\(.+?\\) already exists\\./i', 'Key ([redacted])=([redacted]) already exists.', $driverMessage);
 
