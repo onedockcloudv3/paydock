@@ -32,18 +32,24 @@ const products=ref<Product[]>([]),inventory=ref<InventoryRow[]>([]),movements=re
 const productSearch=ref(''),inventoryBranch=ref(''),lowStockOnly=ref(false),showProductForm=ref(false),editingProduct=ref<Product|null>(null)
 const productForm=ref({name:'',sku:'',barcode:'',category:'',description:'',price:'0.00',cost_price:'0.00',tax_rate:'0',track_inventory:true,is_active:true})
 const stockForm=ref({branch_id:'',product_id:'',quantity_change:'',reorder_level:'',reason:''})
-const currencySymbol=computed(()=>({GBP:'£',USD:'
+type BasketLine={product:Product;quantity:number}
+const basket=ref<BasketLine[]>([]),posSearch=ref(''),posBranch=ref(''),discountType=ref<'amount'|'percent'>('amount'),discountValue=ref('0'),posCategory=ref('All')
+const basketSubtotal=computed(()=>basket.value.reduce((sum,line)=>sum+Number(line.product.price)*line.quantity,0))
+const basketDiscount=computed(()=>Math.min(basketSubtotal.value,Math.max(0,discountType.value==='percent'?basketSubtotal.value*Math.min(100,Number(discountValue.value)||0)/100:(Number(discountValue.value)||0))))
+const basketTax=computed(()=>basket.value.reduce((sum,line)=>{const gross=Number(line.product.price)*line.quantity;const share=basketSubtotal.value?gross/basketSubtotal.value:0;return sum+Math.max(0,gross-basketDiscount.value*share)*Number(line.product.tax_rate||0)/100},0))
+const basketTotal=computed(()=>Math.max(0,basketSubtotal.value-basketDiscount.value)+basketTax.value)
+const posCategories=computed(()=>['All',...new Set(products.value.map(p=>p.category||'Uncategorised'))])
+const posProducts=computed(()=>products.value.filter(p=>p.is_active&&(!posSearch.value||[p.name,p.sku,p.barcode||''].some(v=>v.toLowerCase().includes(posSearch.value.toLowerCase())))&&(posCategory.value==='All'||(p.category||'Uncategorised')===posCategory.value)))
+function addToBasket(product:Product){const line=basket.value.find(item=>item.product.id===product.id);if(line)line.quantity++;else basket.value.push({product,quantity:1})}
+function changeBasketQuantity(id:number,delta:number){const line=basket.value.find(item=>item.product.id===id);if(line)line.quantity=Math.max(1,line.quantity+delta)}
+function setBasketQuantity(id:number,value:string){const line=basket.value.find(item=>item.product.id===id);if(line)line.quantity=Math.max(1,Math.floor(Number(value)||1))}
+function removeBasketLine(id:number){basket.value=basket.value.filter(line=>line.product.id!==id)}
+function clearBasket(){basket.value=[];discountValue.value='0';discountType.value='amount'}
+function beginPayment(){error.value='';notice.value='Your basket is ready. Payment processing and order recording are the next checkout integration step.'}
+
+const currencySymbol=computed(()=>({GBP:'£',USD:'$',EUR:'€',AUD:'A$',CAD:'C$'}[business.value?.currency||'GBP']||'£'))
 const nav=[
- {label:'Overview',icon:LayoutDashboard},
- {label:'Point of sale',icon:ShoppingBag,soon:true},
- {label:'Products',icon:Warehouse,soon:true},
- {label:'Inventory',icon:Warehouse,soon:true},
- {label:'Customers',icon:Users,soon:true},
- {label:'Branches',icon:Store},
- {label:'Staff',icon:Users,permission:'staff.view'},
- {label:'Payments',icon:ShoppingBag,soon:true},
- {label:'Permissions',icon:LockKeyhole,ownerOnly:true},
- {label:'Settings',icon:Settings2,permission:'settings.manage'}
+ {label:'Overview',icon:LayoutDashboard},{label:'Point of sale',icon:ShoppingBag},{label:'Products',icon:Warehouse},{label:'Inventory',icon:Warehouse},{label:'Customers',icon:Users,soon:true},{label:'Branches',icon:Store},{label:'Staff',icon:Users,permission:'staff.view'},{label:'Payments',icon:ShoppingBag,soon:true},{label:'Permissions',icon:LockKeyhole,ownerOnly:true},{label:'Settings',icon:Settings2,permission:'settings.manage'}
 ]
 const visibleManage=computed(()=>nav.slice(4,8).filter(n=>!n.permission||can(n.permission)))
 const visibleSystem=computed(()=>nav.slice(8).filter(n=>(!n.ownerOnly||user.value?.role==='owner')&&(!n.permission||can(n.permission))))
@@ -151,6 +157,7 @@ async function loadMovements(){
 function go(label:string){
  active.value=label;error.value='';notice.value=''
  if(label==='Permissions')loadPermissionMatrix()
+ if(label==='Point of sale'){posBranch.value=branches.value[0]?String(branches.value[0].id):'';loadProducts().catch(e=>error.value=e instanceof Error?e.message:'Unable to load products.')}
  if(label==='Products')loadProducts().catch(e=>error.value=e instanceof Error?e.message:'Unable to load products.')
  if(label==='Inventory'){loadProducts().catch(()=>{});loadInventory().catch(e=>error.value=e instanceof Error?e.message:'Unable to load inventory.');loadMovements().catch(()=>{})}
 }
@@ -235,6 +242,35 @@ onMounted(()=>{startAccept();refresh()})
 <div v-else class="app-shell"><aside class="sidebar"><div class="brand"><img class="brand-logo" src="/paydock-mark.svg" alt="Paydock"/><div class="brand-copy"><strong>paydock</strong><span>BY DOS · DIGITAL ORIGIN STUDIOS</span></div></div><div class="business-switch"><div class="business-icon"><Building2 :size="17"/></div><div class="business-copy"><strong>{{business?.name}}</strong><span>{{branches.length}} branches</span></div><ChevronDown :size="15"/></div><div class="nav-section"><p class="nav-heading">WORKSPACE</p><button v-for="n in nav.slice(0,4)" :key="n.label" class="nav-item" :class="{active:active===n.label}" @click="go(n.label)"><component :is="n.icon" :size="18"/><span>{{n.label}}</span><small v-if="n.soon">SOON</small></button></div><div class="nav-section"><p class="nav-heading">MANAGE</p><button v-for="n in visibleManage" :key="n.label" class="nav-item" :class="{active:active===n.label}" @click="go(n.label)"><component :is="n.icon" :size="18"/><span>{{n.label}}</span><small v-if="n.soon">SOON</small></button></div><div class="nav-section"><p class="nav-heading">SYSTEM</p><button v-for="n in visibleSystem" :key="n.label" class="nav-item" :class="{active:active===n.label}" @click="go(n.label)"><component :is="n.icon" :size="18"/><span>{{n.label}}</span></button></div><div class="sidebar-bottom"><div class="secure-note"><ShieldCheck :size="17"/><span>Business workspace<br/><b>Secure foundation</b></span></div><div class="profile"><div class="avatar">{{user.name.slice(0,1)}}</div><div><strong>{{user.name}}</strong><span>{{user.role}}</span></div><button @click="signout" aria-label="Sign out"><LogOut :size="16"/></button></div></div></aside>
 <main class="main-area"><header class="topbar"><div class="breadcrumbs">Workspace <span>/</span><strong>{{active}}</strong></div><div class="top-actions"><button class="icon-button"><Bell :size="18"/></button><div class="top-avatar">{{user.name.slice(0,1)}}</div></div></header><div class="content"><div v-if="error" class="alert error">{{error}}</div><div v-if="notice" class="alert success"><Check :size="15"/>{{notice}}<button @click="notice=''"><X :size="14"/></button></div>
 <template v-if="active==='Overview'"><div class="welcome-row"><div><div class="eyebrow"><i/> YOUR BUSINESS, IN ONE PLACE</div><h1>{{greeting}}<b>.</b></h1><p>Your Paydock workspace is ready. Let's get your business trading.</p></div><button class="primary-button" @click="go('Settings')"><Settings2 :size="16"/> Business settings</button></div><div class="setup-banner"><div class="setup-icon"><ShieldCheck :size="21"/></div><div class="setup-text"><strong>Welcome to Paydock, {{user.name.split(' ')[0]}}</strong><span>Your business account and main branch have been created. Add locations and configure your business preferences.</span></div><button class="banner-action" @click="go('Branches')">Manage branches <ArrowUpRight :size="15"/></button></div><div class="section-title"><div><h2>Business overview</h2><p>A snapshot of your workspace activity</p></div><span class="date-filter">Today</span></div><div class="metric-grid"><article class="metric-card"><span>Gross sales</span><strong>£0.00</strong><small>Sales will appear here</small></article><article class="metric-card"><span>Orders</span><strong>0</strong><small>No orders recorded yet</small></article><article class="metric-card"><span>Branches</span><strong>{{branches.length}}</strong><small>Trading locations</small></article><article class="metric-card"><span>Team members</span><strong>{{staff.length||1}}</strong><small>Staff accounts</small></article></div><div class="lower-grid"><section class="panel"><div class="panel-heading"><div><h3>Recent activity</h3><p>Your latest business activity</p></div></div><div class="empty-state"><Activity :size="23"/><strong>No activity yet</strong><span>Sales and stock activity will appear here when trading starts.</span></div></section><section class="panel"><div class="panel-heading"><div><h3>Getting started</h3><p>Business setup checklist</p></div><span>2 of 4</span></div><div class="progress-track"><span style="width:50%"/></div><div class="check-row done"><Check :size="16"/> Business account created</div><div class="check-row done"><Check :size="16"/> Main branch created</div><div class="check-row" @click="go('Branches')">3. Add more branches <ArrowUpRight :size="15"/></div><div class="check-row" @click="go('Settings')">4. Confirm preferences <ArrowUpRight :size="15"/></div></section></div></template>
+
+<template v-else-if="active==='Point of sale'">
+<div class="pos-heading"><div><div class="eyebrow">SALES TERMINAL</div><h1>Point of sale<b>.</b></h1><p>Find products, build a basket and review the amount due.</p></div><label class="pos-branch">Trading location<select v-model="posBranch"><option value="" disabled>Select branch</option><option v-for="b in branches" :key="b.id" :value="String(b.id)">{{b.name}}</option></select></label></div>
+<div class="pos-layout">
+<section class="pos-catalogue">
+<div class="pos-search"><Search :size="17"/><input v-model="posSearch" aria-label="Find products" placeholder="Search products, SKU or scan barcode…" @keyup.enter="posProducts[0]&&addToBasket(posProducts[0])"/></div>
+<div class="pos-categories"><button v-for="category in posCategories" :key="category" :class="{selected:posCategory===category}" @click="posCategory=category">{{category}}</button></div>
+<div v-if="posProducts.length" class="pos-product-grid">
+<button v-for="p in posProducts" :key="p.id" class="pos-product-card" @click="addToBasket(p)">
+<span class="pos-product-icon"><Package :size="21"/></span><strong>{{p.name}}</strong><small>{{p.sku}}</small><span class="pos-product-bottom"><b>{{currencySymbol}}{{Number(p.price).toFixed(2)}}</b><span>Add <Plus :size="14"/></span></span>
+</button>
+</div><div v-else class="empty-state"><Package :size="24"/><strong>No matching products</strong><span>Add products in the catalogue or change your search.</span></div>
+</section>
+<aside class="pos-basket panel">
+<div class="pos-basket-heading"><div><h3>Current order</h3><p>{{basket.length}} {{basket.length===1?'item':'items'}} · {{posBranch?branches.find(b=>String(b.id)===posBranch)?.name:'Select a branch'}}</p></div><button class="quiet-button" :disabled="!basket.length" @click="clearBasket">Clear</button></div>
+<div v-if="basket.length" class="pos-basket-lines">
+<article v-for="line in basket" :key="line.product.id" class="pos-basket-line">
+<div class="pos-line-main"><strong>{{line.product.name}}</strong><small>{{line.product.sku}} · {{currencySymbol}}{{Number(line.product.price).toFixed(2)}} each</small></div>
+<div class="pos-line-controls"><button aria-label="Decrease quantity" @click="changeBasketQuantity(line.product.id,-1)">−</button><input :value="line.quantity" type="number" min="1" step="1" :aria-label="'Quantity for '+line.product.name" @change="setBasketQuantity(line.product.id,($event.target as HTMLInputElement).value)"/><button aria-label="Increase quantity" @click="changeBasketQuantity(line.product.id,1)">+</button><strong>{{currencySymbol}}{{(Number(line.product.price)*line.quantity).toFixed(2)}}</strong><button class="remove-line" aria-label="Remove item" @click="removeBasketLine(line.product.id)"><X :size="15"/></button></div>
+</article>
+</div><div v-else class="pos-empty"><ShoppingBag :size="28"/><strong>Your basket is empty</strong><span>Select a product to add it to this order.</span></div>
+<div class="pos-discount"><div><strong>Discount</strong><small>Apply to the order subtotal</small></div><div class="discount-controls"><select v-model="discountType" aria-label="Discount type"><option value="amount">Amount ({{currencySymbol}})</option><option value="percent">Percentage (%)</option></select><input v-model="discountValue" type="number" min="0" :max="discountType==='percent'?100:undefined" step="0.01" aria-label="Discount value"/></div></div>
+<div class="pos-totals"><div><span>Subtotal</span><strong>{{currencySymbol}}{{basketSubtotal.toFixed(2)}}</strong></div><div><span>Discount</span><strong>−{{currencySymbol}}{{basketDiscount.toFixed(2)}}</strong></div><div><span>Tax</span><strong>{{currencySymbol}}{{basketTax.toFixed(2)}}</strong></div><div class="pos-grand-total"><span>Total due</span><strong>{{currencySymbol}}{{basketTotal.toFixed(2)}}</strong></div></div>
+<button class="primary-button pos-pay-button" :disabled="!basket.length||!posBranch||busy" @click="beginPayment">Continue to payment <ArrowUpRight :size="17"/></button>
+<p class="pos-payment-note">Prices are treated as tax-exclusive. Tax is calculated per product after the order discount is proportionally allocated.</p>
+</aside>
+</div>
+</template>
+
 <template v-else-if="active==='Products'">
 <div class="page-heading"><div><div class="eyebrow">CATALOGUE MANAGEMENT</div><h1>Products<b>.</b></h1><p>Manage your items, identifiers, selling prices and tax settings.</p></div><button v-if="can('products.manage')" class="primary-button" @click="newProduct"><Plus :size="16"/> Add product</button></div>
 <section v-if="showProductForm" class="panel form-panel"><div class="panel-heading"><div><h3>{{editingProduct?'Edit product':'Create a product'}}</h3><p>SKU must be unique within your business.</p></div><button class="icon-button" @click="showProductForm=false"><X :size="15"/></button></div>
