@@ -47,6 +47,17 @@ class AuthController extends Controller
                     throw $e;
                 }
 
+                // Verify PostgreSQL transaction health immediately after the business
+                // insert. If a hidden database hook or deferred operation poisoned the
+                // transaction, this checkpoint records it before the users INSERT.
+                $registrationStage = 'business_transaction_checkpoint';
+                try {
+                    DB::select('select 1 as registration_checkpoint');
+                } catch (Throwable $e) {
+                    $this->logRegistrationStatementFailure($registrationStage, $e);
+                    throw $e;
+                }
+
                 $registrationStage = 'user_create';
                 try {
                     $user = User::create([
