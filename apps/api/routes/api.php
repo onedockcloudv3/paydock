@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\PasswordResetController;
 use App\Http\Controllers\Api\V1\PermissionController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\StaffController;
+use App\Http\Controllers\Api\V1\SalesController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/v1/status', fn () => response()->json([
@@ -28,7 +29,10 @@ Route::prefix('v1')->group(function (): void {
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
-        Route::get('/products', [ProductController::class, 'index']);\n        Route::get('/sales', [SalesController::class, 'index']);\n        Route::post('/sales', [SalesController::class, 'store']);\n        Route::get('/sales/{order}', [SalesController::class, 'show']);
+        Route::get('/products', [ProductController::class, 'index']);
+        Route::get('/sales', [SalesController::class, 'index']);
+        Route::post('/sales', [SalesController::class, 'store']);
+        Route::get('/sales/{order}', [SalesController::class, 'show']);
         Route::post('/products', [ProductController::class, 'store']);
         Route::put('/products/{product}', [ProductController::class, 'update']);
         Route::get('/inventory', [InventoryController::class, 'index']);
