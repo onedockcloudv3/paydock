@@ -36,7 +36,7 @@ jobs:
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress --no-dev --optimize-autoloader
 
-      - name: Check production migration status
+      - name: Check production database connectivity
         env:
           APP_ENV: production
           APP_DEBUG: 'false'
@@ -44,7 +44,7 @@ jobs:
           DB_URL: ${{ secrets.PAYDOCK_PRODUCTION_DB_URL }}
           SESSION_DRIVER: file
           LOG_CHANNEL: stderr
-        run: composer migrate:status
+        run: php artisan db:show --database=pgsql
 
       - name: Apply pending migrations safely
         env:
@@ -55,3 +55,13 @@ jobs:
           SESSION_DRIVER: file
           LOG_CHANNEL: stderr
         run: composer migrate:production
+
+      - name: Verify production migration status
+        env:
+          APP_ENV: production
+          APP_DEBUG: 'false'
+          APP_KEY: ${{ secrets.PAYDOCK_APP_KEY }}
+          DB_URL: ${{ secrets.PAYDOCK_PRODUCTION_DB_URL }}
+          SESSION_DRIVER: file
+          LOG_CHANNEL: stderr
+        run: composer migrate:status
