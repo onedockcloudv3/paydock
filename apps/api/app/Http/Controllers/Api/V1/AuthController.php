@@ -68,7 +68,7 @@ class AuthController extends Controller
                 return [$user, $business];
             });
         } catch (Throwable $exception) {
-            $previous = $exception instanceof QueryException ? $exception->getPrevious() : $exception->getPrevious();
+            $previous = $exception->getPrevious();
             $errorInfo = $previous instanceof \\PDOException ? $previous->errorInfo : null;
             $driverMessage = is_array($errorInfo) ? (string) ($errorInfo[2] ?? '') : '';
             $driverMessage = preg_replace('/Key \\(.+?\\)=\\(.+?\\) already exists\\./i', 'Key ([redacted])=([redacted]) already exists.', $driverMessage);
