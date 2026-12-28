@@ -69,17 +69,27 @@ class AuthController extends Controller
                 return [$user, $business];
             });
         } catch (Throwable $exception) {
-            $previous = $exception->getPrevious();
-            $errorInfo = $previous instanceof PDOException ? $previous->errorInfo : null;
-            $driverMessage = is_array($errorInfo) ? (string) ($errorInfo[2] ?? '') : '';
-            $driverMessage = preg_replace('/Key \\(.+?\\)=\\(.+?\\) already exists\\./i', 'Key ([redacted])=([redacted]) already exists.', $driverMessage);
+            // Capture the first database exception in the chain. Laravel's outer
+            // transaction exception can otherwise expose only PostgreSQL 25P02.
+            $chain = [];
+            $current = $exception;
+            for ($depth = 0; $current !== null && $depth < 6; $depth++, $current = $current->getPrevious()) {
+                $info = $current instanceof PDOException ? $current->errorInfo : null;
+                $message = is_array($info) ? (string) ($info[2] ?? '') : $current->getMessage();
+                $message = preg_replace('/Key \\(.+?\\)=\\(.+?\\) already exists\\./i', 'Key ([redacted])=([redacted]) already exists.', $message);
+                $message = preg_replace('/(password|token|secret)\\s*[=:]\\s*[^\\s,;]+/i', '$1=[redacted]', $message);
+                $chain[] = [
+                    'depth' => $depth,
+                    'class' => get_class($current),
+                    'sqlstate' => is_array($info) ? ($info[0] ?? null) : (string) $current->getCode(),
+                    'driver_code' => is_array($info) ? ($info[1] ?? null) : null,
+                    'message' => mb_substr($message, 0, 1200),
+                ];
+            }
 
-            Log::error('Paydock registration database failure', [
+            Log::error('Paydock registration database exception chain', [
                 'stage' => $registrationStage,
-                'sqlstate' => is_array($errorInfo) ? ($errorInfo[0] ?? null) : (string) $exception->getCode(),
-                'driver_code' => is_array($errorInfo) ? ($errorInfo[1] ?? null) : null,
-                'driver_message' => $driverMessage,
-                'exception_class' => get_class($exception),
+                'exceptions' => $chain,
             ]);
 
             throw $exception;
