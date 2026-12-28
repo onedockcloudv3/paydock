@@ -45,7 +45,25 @@ function changeBasketQuantity(id:number,delta:number){const line=basket.value.fi
 function setBasketQuantity(id:number,value:string){const line=basket.value.find(item=>item.product.id===id);if(line)line.quantity=Math.max(1,Math.floor(Number(value)||1))}
 function removeBasketLine(id:number){basket.value=basket.value.filter(line=>line.product.id!==id)}
 function clearBasket(){basket.value=[];discountValue.value='0';discountType.value='amount'}
-function beginPayment(){error.value='';notice.value='Your basket is ready. Payment processing and order recording are the next checkout integration step.'}
+async function beginPayment(){
+ if(!basket.value.length||!posBranch.value||busy.value)return
+ busy.value=true;error.value='';notice.value=''
+ try{
+  const result=await api<{order:{id:number;order_number:string;total:string;currency:string;payment_status:string};replayed:boolean}>('/api/v1/sales',{
+   method:'POST',
+   body:JSON.stringify({
+    branch_id:Number(posBranch.value),
+    idempotency_key:crypto.randomUUID(),
+    discount_type:discountType.value,
+    discount_value:Number(discountValue.value)||0,
+    items:basket.value.map(line=>({product_id:line.product.id,quantity:line.quantity}))
+   })
+  })
+  clearBasket()
+  notice.value='Sale '+result.order.order_number+' recorded. Total '+currencySymbol.value+Number(result.order.total).toFixed(2)+'. Payment is pending until a payment method is connected.'
+ }catch(e){error.value=e instanceof Error?e.message:'Unable to record this sale.'}
+ finally{busy.value=false}
+}
 
 const currencySymbol=computed(()=>({GBP:'£',USD:'$',EUR:'€',AUD:'A$',CAD:'C$'}[business.value?.currency||'GBP']||'£'))
 const nav=[
@@ -265,7 +283,7 @@ onMounted(()=>{startAccept();refresh()})
 </div><div v-else class="pos-empty"><ShoppingBag :size="28"/><strong>Your basket is empty</strong><span>Select a product to add it to this order.</span></div>
 <div class="pos-discount"><div><strong>Discount</strong><small>Apply to the order subtotal</small></div><div class="discount-controls"><select v-model="discountType" aria-label="Discount type"><option value="amount">Amount ({{currencySymbol}})</option><option value="percent">Percentage (%)</option></select><input v-model="discountValue" type="number" min="0" :max="discountType==='percent'?100:undefined" step="0.01" aria-label="Discount value"/></div></div>
 <div class="pos-totals"><div><span>Subtotal</span><strong>{{currencySymbol}}{{basketSubtotal.toFixed(2)}}</strong></div><div><span>Discount</span><strong>−{{currencySymbol}}{{basketDiscount.toFixed(2)}}</strong></div><div><span>Tax</span><strong>{{currencySymbol}}{{basketTax.toFixed(2)}}</strong></div><div class="pos-grand-total"><span>Total due</span><strong>{{currencySymbol}}{{basketTotal.toFixed(2)}}</strong></div></div>
-<button class="primary-button pos-pay-button" :disabled="!basket.length||!posBranch||busy" @click="beginPayment">Continue to payment <ArrowUpRight :size="17"/></button>
+<button class="primary-button pos-pay-button" :disabled="!basket.length||!posBranch||busy" @click="beginPayment">{{busy?'Recording sale…':'Complete sale'}} <ArrowUpRight :size="17"/></button>
 <p class="pos-payment-note">Prices are treated as tax-exclusive. Tax is calculated per product after the order discount is proportionally allocated.</p>
 </aside>
 </div>
