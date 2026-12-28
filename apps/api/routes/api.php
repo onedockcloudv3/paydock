@@ -12,7 +12,7 @@ Route::get('/v1/status', fn () => response()->json([
     'product' => 'Paydock',
     'publisher' => 'DOS — Digital Origin Studios',
     'status' => 'operational',
-    'phase' => 1,
+    'phase' => 2,
     'api_version' => 'v1',
 ]));
 
@@ -26,7 +26,7 @@ Route::prefix('v1')->group(function (): void {
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
-        Route::get('/business', [BusinessController::class, 'show']);
+        Route::get('/products', [ProductController::class, 'index']);\n        Route::post('/products', [ProductController::class, 'store']);\n        Route::put('/products/{product}', [ProductController::class, 'update']);\n        Route::get('/inventory', [InventoryController::class, 'index']);\n        Route::post('/inventory/adjustments', [InventoryController::class, 'adjust']);\n        Route::get('/inventory/movements', [InventoryController::class, 'movements']);\n        Route::get('/business', [BusinessController::class, 'show']);
         Route::put('/business', [BusinessController::class, 'update']);
         Route::get('/branches', [BranchController::class, 'index']);
         Route::post('/branches', [BranchController::class, 'store']);
