@@ -62,3 +62,88 @@
  .receipt-paper{max-width:none!important;width:100%!important;margin:0!important;padding:8mm!important;box-shadow:none!important;border-radius:0!important}
  .receipt-items tr,.receipt-meta,.receipt-summary{break-inside:avoid}
 }
+
+
+/* Paydock POS refresh — clean, bright retail workspace */
+:root{color-scheme:light}
+body{background:#f3f6fc!important;color:#101b35!important}
+.app-shell{background:#f3f6fc!important;color:#101b35!important}
+.sidebar{background:linear-gradient(180deg,#071a3b 0%,#0d2852 100%)!important;border-right:0!important;box-shadow:5px 0 24px #10264b12}
+.brand-copy strong{color:#fff!important;letter-spacing:-.7px}
+.brand-copy span,.nav-heading{color:#9eb5d4!important}
+.business-switch{background:#102d55!important;border:1px solid #27466f!important}
+.business-copy strong,.nav-item{color:#eaf2ff!important}
+.nav-item:hover{background:#183c6b!important}
+.nav-item.active{background:#0866ed!important;color:#fff!important;box-shadow:0 7px 18px #0866ed35}
+.secure-note{background:#102d55!important;border-color:#29496f!important}
+.profile{border-color:#29496f!important}
+.profile strong{color:#fff!important}
+.profile span{color:#9eb5d4!important}
+.main-area{background:#f3f6fc!important}
+.topbar{background:#fff!important;border-bottom:1px solid #e4eaf4!important;box-shadow:0 2px 12px #10264b08}
+.breadcrumbs{color:#71809a!important}
+.breadcrumbs strong{color:#172544!important}
+.icon-button{color:#314463!important}
+.top-avatar{background:#e7efff!important;color:#125bd1!important}
+.content{color:#13213e!important}
+.eyebrow{color:#3976c8!important}
+.pos-heading h1{color:#101d3b!important}
+.pos-heading p{color:#71809a!important}
+.pos-branch{color:#64748b!important}
+.pos-branch select,.discount-controls select,.discount-controls input{background:#fff!important;color:#152442!important;border-color:#d8e1ef!important}
+.pos-layout{grid-template-columns:minmax(0,1.5fr) minmax(340px,.9fr)!important;gap:16px!important}
+.pos-catalogue{background:#fff;border:1px solid #e0e8f3;border-radius:14px;padding:17px;box-shadow:0 5px 18px #17365d08}
+.pos-search{background:#fff!important;border-color:#d7e1ef!important;color:#64748b!important}
+.pos-search input{color:#172544!important}
+.pos-categories button{background:#f7f9fd!important;border-color:#e0e7f2!important;color:#566783!important}
+.pos-categories button.selected{background:#eaf2ff!important;border-color:#6ca7ff!important;color:#075ed8!important}
+.pos-product-card{background:#fff!important;border-color:#e0e8f3!important;color:#152442!important;box-shadow:0 3px 10px #17365d08}
+.pos-product-card:hover{border-color:#7bb2ff!important;box-shadow:0 8px 20px #1d5db014}
+.pos-product-icon{background:#edf4ff!important;color:#1266e8!important}
+.pos-product-card>strong{color:#152442!important}
+.pos-product-card>small{color:#8492a8!important}
+.pos-product-bottom>b{color:#142442!important}
+.pos-product-bottom>span{color:#0866ed!important}
+.pos-basket{background:#fff!important;border:1px solid #dfe7f2!important;border-radius:14px!important;box-shadow:0 5px 20px #17365d0c!important}
+.pos-basket-heading{border-color:#e6ebf3!important}
+.pos-basket-heading h3{color:#13213e!important}
+.pos-basket-heading p{color:#7b8aa2!important}
+.pos-basket-line{border-color:#e8edf5!important}
+.pos-line-main strong{color:#182746!important}
+.pos-line-main small{color:#8290a5!important}
+.pos-line-controls button{background:#f5f8fd!important;border-color:#dbe4f0!important;color:#253a5c!important}
+.pos-line-controls input{background:#fff!important;border-color:#dbe4f0!important;color:#172544!important}
+.pos-line-controls>strong{color:#142442!important}
+.pos-line-controls .remove-line{background:transparent!important;color:#8b98ab!important}
+.pos-empty{color:#8a98ad!important}
+.pos-empty strong{color:#263957!important}
+.pos-discount{border-color:#e7edf5!important}
+.pos-discount strong{color:#273a59!important}
+.pos-discount small{color:#8a98ad!important}
+.pos-totals{border-color:#e7edf5!important}
+.pos-totals>div{color:#66758e!important}
+.pos-totals strong{color:#182746!important}
+.pos-totals .pos-grand-total{border-color:#e1e9f4!important;color:#152442!important;background:#edf4ff;border-radius:9px;padding:13px;margin:0 -8px}
+.pos-grand-total strong{color:#075ed8!important}
+.pos-pay-button{background:linear-gradient(100deg,#07965a,#0aab69)!important;box-shadow:0 6px 14px #07965a26!important}
+.quiet-button{background:#f3f6fb!important;border-color:#dce5f1!important;color:#415573!important}
+.panel{background:#fff!important;border-color:#e1e8f2!important;color:#152442!important}
+.panel-heading h3{color:#152442!important}
+.panel-heading p{color:#8190a6!important}
+.empty-state strong{color:#253958!important}
+.empty-state{color:#8392a8!important}
+.alert{box-shadow:0 3px 12px #17365d0b}
+.pos-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:0 0 16px}
+.pos-stat{display:flex;align-items:center;gap:13px;min-width:0;padding:16px;border-radius:12px;color:#fff;box-shadow:0 7px 18px #10264b14}
+.pos-stat-blue{background:linear-gradient(115deg,#0866ed,#3488ff)}
+.pos-stat-green{background:linear-gradient(115deg,#08a66c,#16bd88)}
+.pos-stat-purple{background:linear-gradient(115deg,#5b36d9,#8059ef)}
+.pos-stat-amber{background:linear-gradient(115deg,#ee9a08,#ffb51c)}
+.pos-stat-icon{width:40px;height:40px;display:grid;place-items:center;border-radius:11px;background:#ffffff25;flex:none}
+.pos-stat>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pos-stat small{font-size:10px;color:#ffffffd9}
+.pos-stat strong{font-size:21px;line-height:1.15;color:#fff;letter-spacing:-.5px}
+.pos-stat em{font-style:normal;font-size:9px;color:#ffffffc9}
+@media(max-width:1050px){.pos-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.pos-layout{grid-template-columns:1fr!important}.pos-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pos-stat{padding:12px}.pos-stat strong{font-size:18px}.pos-catalogue{padding:12px}}
+@media(max-width:420px){.pos-stat-grid{gap:8px}.pos-stat{gap:8px}.pos-stat-icon{width:32px;height:32px}.pos-stat strong{font-size:16px}}
