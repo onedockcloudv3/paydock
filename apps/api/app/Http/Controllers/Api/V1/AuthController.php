@@ -29,10 +29,23 @@ class AuthController extends Controller
             'currency' => ['required', 'string', 'size:3'],
         ]);
 
-        $registrationStage = 'business_create';
+        $registrationStage = 'connection_preflight';
 
         try {
+            // Confirm the connection is healthy before opening the registration
+            // transaction. This distinguishes earlier request/session DB work from
+            // failures caused by the registration writes themselves.
+            DB::select('select 1 as registration_preflight');
+
             [$user, $business] = DB::transaction(function () use ($data, &$registrationStage): array {
+                $registrationStage = 'transaction_preflight';
+                try {
+                    DB::select('select 1 as transaction_preflight');
+                } catch (Throwable $e) {
+                    $this->logRegistrationStatementFailure($registrationStage, $e);
+                    throw $e;
+                }
+
                 $registrationStage = 'business_create';
                 try {
                     $business = Business::create([
