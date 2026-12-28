@@ -12,7 +12,9 @@ type PermissionCell={label:string;allowed:boolean;custom:boolean}
 type PermissionMatrix=Record<string,Record<string,PermissionCell>>
 type Product={id:number;name:string;sku:string;barcode:string|null;category:string|null;description:string|null;price:string;cost_price:string;tax_rate:string;track_inventory:boolean;is_active:boolean;inventory_levels?:{id:number;branch_id:number;quantity:string;reorder_level:string}[]}
 type InventoryRow={id:number;branch_id:number;product_id:number;quantity:string;reorder_level:string;product:Product;branch:Branch}
-type StockMovement={id:number;movement_type:string;quantity_change:string;quantity_after:string;reason:string|null;created_at:string;product:Product;branch:Branch;user?:{id:number;name:string}}\ntype OrderItem={id:number;product_name:string;sku:string;quantity:string;unit_price:string;tax_rate:string;line_subtotal:string;discount_amount:string;tax_amount:string;line_total:string}\ntype Order={id:number;order_number:string;status:string;payment_status:string;currency:string;subtotal:string;discount_total:string;tax_total:string;total:string;created_at:string;notes:string|null;items:OrderItem[];branch?:{id:number;name:string;code:string};user?:{id:number;name:string}}
+type StockMovement={id:number;movement_type:string;quantity_change:string;quantity_after:string;reason:string|null;created_at:string;product:Product;branch:Branch;user?:{id:number;name:string}}
+type OrderItem={id:number;product_name:string;sku:string;quantity:string;unit_price:string;tax_rate:string;line_subtotal:string;discount_amount:string;tax_amount:string;line_total:string}
+type Order={id:number;order_number:string;status:string;payment_status:string;currency:string;subtotal:string;discount_total:string;tax_total:string;total:string;created_at:string;notes:string|null;items:OrderItem[];branch?:{id:number;name:string;code:string};user?:{id:number;name:string}}
 
 const user=ref<User|null>(null),business=ref<Business|null>(null),branches=ref<Branch[]>([])
 const loading=ref(true),busy=ref(false),mode=ref<'login'|'register'|'accept'|'forgot'|'reset'>('login'),active=ref('Overview'),error=ref(''),notice=ref(''),showBranch=ref(false)
@@ -28,7 +30,8 @@ const greeting=computed(()=>new Date().getHours()<12?'Good morning':new Date().g
 const staff=ref<StaffMember[]>([]),invitations=ref<Invitation[]>([]),showInvite=ref(false)
 const inviteForm=ref({name:'',email:'',role:'staff',branch_id:''})
 const permissions=ref<Record<string,boolean>>({}),permissionMatrix=ref<PermissionMatrix>({}),permissionRoles=['admin','manager','cashier','staff'],selectedRole=ref('manager'),permissionEditable=ref(false)
-const products=ref<Product[]>([]),inventory=ref<InventoryRow[]>([]),movements=ref<StockMovement[]>([])\nconst orders=ref<Order[]>([]),selectedOrder=ref<Order|null>(null)
+const products=ref<Product[]>([]),inventory=ref<InventoryRow[]>([]),movements=ref<StockMovement[]>([])
+const orders=ref<Order[]>([]),selectedOrder=ref<Order|null>(null)
 const productSearch=ref(''),inventoryBranch=ref(''),lowStockOnly=ref(false),showProductForm=ref(false),editingProduct=ref<Product|null>(null)
 const productForm=ref({name:'',sku:'',barcode:'',category:'',description:'',price:'0.00',cost_price:'0.00',tax_rate:'0',track_inventory:true,is_active:true})
 const stockForm=ref({branch_id:'',product_id:'',quantity_change:'',reorder_level:'',reason:''})
@@ -187,7 +190,8 @@ function go(label:string){
  active.value=label;error.value='';notice.value=''
  if(label==='Permissions')loadPermissionMatrix()
  if(label==='Point of sale'){posBranch.value=branches.value[0]?String(branches.value[0].id):'';loadProducts().catch(e=>error.value=e instanceof Error?e.message:'Unable to load products.')}
- if(label==='Sales'){selectedOrder.value=null;loadOrders().catch(e=>error.value=e instanceof Error?e.message:'Unable to load sales.')}\n if(label==='Products')loadProducts().catch(e=>error.value=e instanceof Error?e.message:'Unable to load products.')
+ if(label==='Sales'){selectedOrder.value=null;loadOrders().catch(e=>error.value=e instanceof Error?e.message:'Unable to load sales.')}
+ if(label==='Products')loadProducts().catch(e=>error.value=e instanceof Error?e.message:'Unable to load products.')
  if(label==='Inventory'){loadProducts().catch(()=>{});loadInventory().catch(e=>error.value=e instanceof Error?e.message:'Unable to load inventory.');loadMovements().catch(()=>{})}
 }
 function newProduct(){
@@ -319,7 +323,8 @@ onMounted(()=>{startAccept();refresh()})
 <div v-else class="empty-state"><History :size="25"/><strong>No sales recorded yet</strong><span>Completed POS orders will appear here.</span></div>
 </section>
 </template>
-\n<template v-else-if="active==='Products'">
+
+<template v-else-if="active==='Products'">
 <div class="page-heading"><div><div class="eyebrow">CATALOGUE MANAGEMENT</div><h1>Products<b>.</b></h1><p>Manage your items, identifiers, selling prices and tax settings.</p></div><button v-if="can('products.manage')" class="primary-button" @click="newProduct"><Plus :size="16"/> Add product</button></div>
 <section v-if="showProductForm" class="panel form-panel"><div class="panel-heading"><div><h3>{{editingProduct?'Edit product':'Create a product'}}</h3><p>SKU must be unique within your business.</p></div><button class="icon-button" @click="showProductForm=false"><X :size="15"/></button></div>
 <form class="settings-form" @submit.prevent="saveProduct"><div class="form-grid"><label>Product name<input v-model="productForm.name" required maxlength="160"/></label><label>SKU<input v-model="productForm.sku" required maxlength="64"/></label><label>Barcode<input v-model="productForm.barcode" maxlength="64"/></label><label>Category<input v-model="productForm.category" maxlength="100" placeholder="e.g. Drinks"/></label><label>Selling price ({{currencySymbol}})<input v-model="productForm.price" type="number" min="0" step="0.01" required/></label><label>Cost price ({{currencySymbol}})<input v-model="productForm.cost_price" type="number" min="0" step="0.01"/></label><label>Tax rate (%)<input v-model="productForm.tax_rate" type="number" min="0" max="100" step="0.01"/></label></div><label>Description<textarea v-model="productForm.description" rows="3" maxlength="5000"/></label><div class="product-toggles"><label><input v-model="productForm.track_inventory" type="checkbox"/> Track inventory</label><label><input v-model="productForm.is_active" type="checkbox"/> Active product</label></div><button class="primary-button" :disabled="busy">{{busy?'Saving…':'Save product'}}</button></form></section>
