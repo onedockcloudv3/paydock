@@ -1,14 +1,14 @@
 <?php
 
-use App\\Http\\Controllers\\Api\\V1\\AuthController;
-use App\\Http\\Controllers\\Api\\V1\\BranchController;
-use App\\Http\\Controllers\\Api\\V1\\BusinessController;
-use App\\Http\\Controllers\\Api\\V1\\InventoryController;
-use App\\Http\\Controllers\\Api\\V1\\PasswordResetController;
-use App\\Http\\Controllers\\Api\\V1\\PermissionController;
-use App\\Http\\Controllers\\Api\\V1\\ProductController;
-use App\\Http\\Controllers\\Api\\V1\\StaffController;
-use Illuminate\\Support\\Facades\\Route;
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\BranchController;
+use App\Http\Controllers\Api\V1\BusinessController;
+use App\Http\Controllers\Api\V1\InventoryController;
+use App\Http\Controllers\Api\V1\PasswordResetController;
+use App\Http\Controllers\Api\V1\PermissionController;
+use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\Api\V1\StaffController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/v1/status', fn () => response()->json([
     'product' => 'Paydock',
