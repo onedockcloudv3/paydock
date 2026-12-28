@@ -45,6 +45,8 @@ const basketSubtotal=computed(()=>basket.value.reduce((sum,line)=>sum+Number(lin
 const basketDiscount=computed(()=>Math.min(basketSubtotal.value,Math.max(0,discountType.value==='percent'?basketSubtotal.value*Math.min(100,Number(discountValue.value)||0)/100:(Number(discountValue.value)||0))))
 const basketTax=computed(()=>basket.value.reduce((sum,line)=>{const gross=Number(line.product.price)*line.quantity;const share=basketSubtotal.value?gross/basketSubtotal.value:0;return sum+Math.max(0,gross-basketDiscount.value*share)*Number(line.product.tax_rate||0)/100},0))
 const basketTotal=computed(()=>Math.max(0,basketSubtotal.value-basketDiscount.value)+basketTax.value)
+const todayOrders=computed(()=>orders.value.filter(order=>new Date(order.created_at).toDateString()===new Date().toDateString()))
+const todaySales=computed(()=>todayOrders.value.reduce((sum,order)=>sum+Number(order.total||0),0))
 const posCategories=computed(()=>['All',...new Set(products.value.map(p=>p.category||'Uncategorised'))])
 const posProducts=computed(()=>products.value.filter(p=>p.is_active&&(!posSearch.value||[p.name,p.sku,p.barcode||''].some(v=>v.toLowerCase().includes(posSearch.value.toLowerCase())))&&(posCategory.value==='All'||(p.category||'Uncategorised')===posCategory.value)))
 function addToBasket(product:Product){if(!checkoutKey.value)checkoutKey.value=crypto.randomUUID();const line=basket.value.find(item=>item.product.id===product.id);if(line)line.quantity++;else basket.value.push({product,quantity:1})}
@@ -193,7 +195,7 @@ function printReceipt(){window.print()}
 function go(label:string){
  active.value=label;error.value='';notice.value=''
  if(label==='Permissions')loadPermissionMatrix()
- if(label==='Point of sale'){posBranch.value=branches.value[0]?String(branches.value[0].id):'';loadProducts().catch(e=>error.value=e instanceof Error?e.message:'Unable to load products.')}
+ if(label==='Point of sale'){posBranch.value=branches.value[0]?String(branches.value[0].id):'';loadProducts().catch(e=>error.value=e instanceof Error?e.message:'Unable to load products.');loadOrders().catch(()=>{})}
  if(label==='Sales'){selectedOrder.value=null;loadOrders().catch(e=>error.value=e instanceof Error?e.message:'Unable to load sales.')}
  if(label==='Products')loadProducts().catch(e=>error.value=e instanceof Error?e.message:'Unable to load products.')
  if(label==='Inventory'){loadProducts().catch(()=>{});loadInventory().catch(e=>error.value=e instanceof Error?e.message:'Unable to load inventory.');loadMovements().catch(()=>{})}
@@ -282,6 +284,12 @@ onMounted(()=>{startAccept();refresh()})
 
 <template v-else-if="active==='Point of sale'">
 <div class="pos-heading"><div><div class="eyebrow">SALES TERMINAL</div><h1>Point of sale<b>.</b></h1><p>Find products, build a basket and review the amount due.</p></div><label class="pos-branch">Trading location<select v-model="posBranch"><option value="" disabled>Select branch</option><option v-for="b in branches" :key="b.id" :value="String(b.id)">{{b.name}}</option></select></label></div>
+<div class="pos-stat-grid">
+ <article class="pos-stat pos-stat-blue"><span class="pos-stat-icon"><ShoppingBag :size="20"/></span><div><small>Today's sales</small><strong>{{formatCurrency(todaySales,business?.currency||'GBP')}}</strong><em>{{todayOrders.length}} orders today</em></div></article>
+ <article class="pos-stat pos-stat-green"><span class="pos-stat-icon"><Activity :size="20"/></span><div><small>Total orders</small><strong>{{orders.length}}</strong><em>Recorded sales</em></div></article>
+ <article class="pos-stat pos-stat-purple"><span class="pos-stat-icon"><Users :size="20"/></span><div><small>Products</small><strong>{{products.length}}</strong><em>In your catalogue</em></div></article>
+ <article class="pos-stat pos-stat-amber"><span class="pos-stat-icon"><Store :size="20"/></span><div><small>Locations</small><strong>{{branches.length}}</strong><em>Trading branches</em></div></article>
+</div>
 <div class="pos-layout">
 <section class="pos-catalogue">
 <div class="pos-search"><Search :size="17"/><input v-model="posSearch" aria-label="Find products" placeholder="Search products, SKU or scan barcode…" @keyup.enter="posProducts[0]&&addToBasket(posProducts[0])"/></div>
