@@ -30,7 +30,7 @@ class ProductController extends Controller
         }
 
         return response()->json([
-            'products' => $query->with('inventoryLevels: id,product_id,branch_id,quantity,reorder_level')
+            'products' => $query->with('inventoryLevels:id,product_id,branch_id,quantity,reorder_level')
                 ->orderBy('name')->paginate(min((int) $request->query('per_page', 25), 100)),
         ]);
     }
