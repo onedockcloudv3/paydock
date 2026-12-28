@@ -1,0 +1,94 @@
+name: Paydock Live Authentication Smoke Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paydock-live-auth-smoke-test
+  cancel-in-progress: false
+
+jobs:
+  auth-smoke-test:
+    name: Test live production authentication
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Run registration, login, protected route, logout and password recovery checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_URL="https://paydock-api.onrender.com"
+          EMAIL="paydock-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.com"
+          PASSWORD="$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 24)Aa1!"
+          COOKIE_JAR="$(mktemp)"
+          trap 'rm -f "$COOKIE_JAR"' EXIT
+
+          request() {
+            local expected="$1"
+            shift
+            local output status
+            output="$(mktemp)"
+            status="$(curl -sS -o "$output" -w '%{http_code}' "$@")"
+            if [[ "$status" != "$expected" ]]; then
+              echo "::error::Expected HTTP $expected but received $status"
+              cat "$output"
+              rm -f "$output"
+              exit 1
+            fi
+            cat "$output"
+            rm -f "$output"
+          }
+
+          echo "Checking API status..."
+          request 200 "$BASE_URL/api/v1/status" -H 'Accept: application/json'
+
+          echo "Registering a uniquely named production test business and owner..."
+          REGISTER_JSON="$(jq -n --arg name 'Paydock Production Smoke Test' --arg email "$EMAIL" --arg password "$PASSWORD" '{name:$name,email:$email,password:$password,password_confirmation:$password,business_name:"Paydock Production Smoke Test",country_code:"GB",currency:"GBP"}')"
+          request 201 "$BASE_URL/api/v1/register" \
+            -H 'Accept: application/json' -H 'Content-Type: application/json' \
+            -H "Origin: $BASE_URL" -H "Referer: $BASE_URL/" \
+            -b "$COOKIE_JAR" -c "$COOKIE_JAR" --data "$REGISTER_JSON"
+
+          echo "Logging in with the newly registered account..."
+          LOGIN_JSON="$(jq -n --arg email "$EMAIL" --arg password "$PASSWORD" '{email:$email,password:$password}')"
+          request 200 "$BASE_URL/api/v1/login" \
+            -H 'Accept: application/json' -H 'Content-Type: application/json' \
+            -H "Origin: $BASE_URL" -H "Referer: $BASE_URL/" \
+            -b "$COOKIE_JAR" -c "$COOKIE_JAR" --data "$LOGIN_JSON"
+
+          echo "Checking protected /me endpoint..."
+          request 200 "$BASE_URL/api/v1/me" \
+            -H 'Accept: application/json' -H "Origin: $BASE_URL" -H "Referer: $BASE_URL/" \
+            -b "$COOKIE_JAR" -c "$COOKIE_JAR"
+
+          echo "Logging out..."
+          request 200 "$BASE_URL/api/v1/logout" -X POST \
+            -H 'Accept: application/json' -H "Origin: $BASE_URL" -H "Referer: $BASE_URL/" \
+            -b "$COOKIE_JAR" -c "$COOKIE_JAR"
+
+          echo "Confirming protected endpoint rejects the logged-out session..."
+          request 401 "$BASE_URL/api/v1/me" \
+            -H 'Accept: application/json' -H "Origin: $BASE_URL" -H "Referer: $BASE_URL/" \
+            -b "$COOKIE_JAR" -c "$COOKIE_JAR"
+
+          echo "Requesting password recovery for the test account..."
+          FORGOT_JSON="$(jq -n --arg email "$EMAIL" '{email:$email}')"
+          request 200 "$BASE_URL/api/v1/password/forgot" \
+            -H 'Accept: application/json' -H 'Content-Type: application/json' \
+            --data "$FORGOT_JSON"
+
+          {
+            echo "## Paydock live authentication smoke test"
+            echo "- API status: passed"
+            echo "- Test business and owner registration: passed"
+            echo "- Login: passed"
+            echo "- Protected /me endpoint: passed"
+            echo "- Logout: passed"
+            echo "- Post-logout session rejection: passed"
+            echo "- Password recovery request endpoint: passed"
+            echo
+            echo "A uniquely named test business and owner account were created in production. The password recovery request was accepted. Email delivery and completing a reset using the emailed token are not verified by this test."
+          } >> "$GITHUB_STEP_SUMMARY"
