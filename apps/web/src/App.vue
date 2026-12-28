@@ -33,33 +33,34 @@ const productSearch=ref(''),inventoryBranch=ref(''),lowStockOnly=ref(false),show
 const productForm=ref({name:'',sku:'',barcode:'',category:'',description:'',price:'0.00',cost_price:'0.00',tax_rate:'0',track_inventory:true,is_active:true})
 const stockForm=ref({branch_id:'',product_id:'',quantity_change:'',reorder_level:'',reason:''})
 type BasketLine={product:Product;quantity:number}
-const basket=ref<BasketLine[]>([]),posSearch=ref(''),posBranch=ref(''),discountType=ref<'amount'|'percent'>('amount'),discountValue=ref('0'),posCategory=ref('All')
+const basket=ref<BasketLine[]>([]),posSearch=ref(''),posBranch=ref(''),discountType=ref<'amount'|'percent'>('amount'),discountValue=ref('0'),posCategory=ref('All'),checkoutKey=ref('')
 const basketSubtotal=computed(()=>basket.value.reduce((sum,line)=>sum+Number(line.product.price)*line.quantity,0))
 const basketDiscount=computed(()=>Math.min(basketSubtotal.value,Math.max(0,discountType.value==='percent'?basketSubtotal.value*Math.min(100,Number(discountValue.value)||0)/100:(Number(discountValue.value)||0))))
 const basketTax=computed(()=>basket.value.reduce((sum,line)=>{const gross=Number(line.product.price)*line.quantity;const share=basketSubtotal.value?gross/basketSubtotal.value:0;return sum+Math.max(0,gross-basketDiscount.value*share)*Number(line.product.tax_rate||0)/100},0))
 const basketTotal=computed(()=>Math.max(0,basketSubtotal.value-basketDiscount.value)+basketTax.value)
 const posCategories=computed(()=>['All',...new Set(products.value.map(p=>p.category||'Uncategorised'))])
 const posProducts=computed(()=>products.value.filter(p=>p.is_active&&(!posSearch.value||[p.name,p.sku,p.barcode||''].some(v=>v.toLowerCase().includes(posSearch.value.toLowerCase())))&&(posCategory.value==='All'||(p.category||'Uncategorised')===posCategory.value)))
-function addToBasket(product:Product){const line=basket.value.find(item=>item.product.id===product.id);if(line)line.quantity++;else basket.value.push({product,quantity:1})}
+function addToBasket(product:Product){if(!checkoutKey.value)checkoutKey.value=crypto.randomUUID();const line=basket.value.find(item=>item.product.id===product.id);if(line)line.quantity++;else basket.value.push({product,quantity:1})}
 function changeBasketQuantity(id:number,delta:number){const line=basket.value.find(item=>item.product.id===id);if(line)line.quantity=Math.max(1,line.quantity+delta)}
 function setBasketQuantity(id:number,value:string){const line=basket.value.find(item=>item.product.id===id);if(line)line.quantity=Math.max(1,Math.floor(Number(value)||1))}
 function removeBasketLine(id:number){basket.value=basket.value.filter(line=>line.product.id!==id)}
 function clearBasket(){basket.value=[];discountValue.value='0';discountType.value='amount'}
 async function beginPayment(){
  if(!basket.value.length||!posBranch.value||busy.value)return
+ if(!checkoutKey.value)checkoutKey.value=crypto.randomUUID()
  busy.value=true;error.value='';notice.value=''
  try{
   const result=await api<{order:{id:number;order_number:string;total:string;currency:string;payment_status:string};replayed:boolean}>('/api/v1/sales',{
    method:'POST',
    body:JSON.stringify({
     branch_id:Number(posBranch.value),
-    idempotency_key:crypto.randomUUID(),
+    idempotency_key:checkoutKey.value,
     discount_type:discountType.value,
     discount_value:Number(discountValue.value)||0,
     items:basket.value.map(line=>({product_id:line.product.id,quantity:line.quantity}))
    })
   })
-  clearBasket()
+  clearBasket();checkoutKey.value=''
   notice.value='Sale '+result.order.order_number+' recorded. Total '+currencySymbol.value+Number(result.order.total).toFixed(2)+'. Payment is pending until a payment method is connected.'
  }catch(e){error.value=e instanceof Error?e.message:'Unable to record this sale.'}
  finally{busy.value=false}
