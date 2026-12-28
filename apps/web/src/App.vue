@@ -152,7 +152,7 @@ function go(label:string){
  active.value=label;error.value='';notice.value=''
  if(label==='Permissions')loadPermissionMatrix()
  if(label==='Products')loadProducts().catch(e=>error.value=e instanceof Error?e.message:'Unable to load products.')
- if(label==='Inventory'){loadInventory().catch(e=>error.value=e instanceof Error?e.message:'Unable to load inventory.');loadMovements().catch(()=>{})}
+ if(label==='Inventory'){loadProducts().catch(()=>{});loadInventory().catch(e=>error.value=e instanceof Error?e.message:'Unable to load inventory.');loadMovements().catch(()=>{})}
 }
 function newProduct(){
  editingProduct.value=null
