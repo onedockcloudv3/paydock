@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use PDOException;
-use Illuminate\Database\QueryException;
 use Throwable;
 use Illuminate\Validation\ValidationException;
 
@@ -35,63 +34,66 @@ class AuthController extends Controller
         try {
             [$user, $business] = DB::transaction(function () use ($data, &$registrationStage): array {
                 $registrationStage = 'business_create';
-                $business = Business::create([
-                'name' => $data['business_name'],
-                'country_code' => strtoupper($data['country_code']),
-                'currency' => strtoupper($data['currency']),
-                'timezone' => 'Europe/London',
-                'is_active' => true,
-            ]);
+                try {
+                    $business = Business::create([
+                        'name' => $data['business_name'],
+                        'country_code' => strtoupper($data['country_code']),
+                        'currency' => strtoupper($data['currency']),
+                        'timezone' => 'Europe/London',
+                        'is_active' => true,
+                    ]);
+                } catch (Throwable $e) {
+                    $this->logRegistrationStatementFailure($registrationStage, $e);
+                    throw $e;
+                }
 
                 $registrationStage = 'user_create';
-                $user = User::create([
-                'business_id' => $business->id,
-                'name' => $data['name'],
-                'email' => strtolower($data['email']),
-                'password' => Hash::make($data['password']),
-                'role' => 'owner',
-                'is_active' => true,
-            ]);
+                try {
+                    $user = User::create([
+                        'business_id' => $business->id,
+                        'name' => $data['name'],
+                        'email' => strtolower($data['email']),
+                        'password' => Hash::make($data['password']),
+                        'role' => 'owner',
+                        'is_active' => true,
+                    ]);
+                } catch (Throwable $e) {
+                    $this->logRegistrationStatementFailure($registrationStage, $e);
+                    throw $e;
+                }
 
                 $registrationStage = 'branch_create';
-                $branch = Branch::create([
-                'business_id' => $business->id,
-                'name' => 'Main branch',
-                'code' => 'MAIN',
-                'country_code' => strtoupper($data['country_code']),
-                'timezone' => 'Europe/London',
-                'is_active' => true,
-            ]);
+                try {
+                    $branch = Branch::create([
+                        'business_id' => $business->id,
+                        'name' => 'Main branch',
+                        'code' => 'MAIN',
+                        'country_code' => strtoupper($data['country_code']),
+                        'timezone' => 'Europe/London',
+                        'is_active' => true,
+                    ]);
+                } catch (Throwable $e) {
+                    $this->logRegistrationStatementFailure($registrationStage, $e);
+                    throw $e;
+                }
 
                 $registrationStage = 'branch_user_attach';
-                $user->branches()->attach($branch->id);
+                try {
+                    $user->branches()->attach($branch->id);
+                } catch (Throwable $e) {
+                    $this->logRegistrationStatementFailure($registrationStage, $e);
+                    throw $e;
+                }
 
                 return [$user, $business];
             });
         } catch (Throwable $exception) {
-            // Capture the first database exception in the chain. Laravel's outer
-            // transaction exception can otherwise expose only PostgreSQL 25P02.
-            $chain = [];
-            $current = $exception;
-            for ($depth = 0; $current !== null && $depth < 6; $depth++, $current = $current->getPrevious()) {
-                $info = $current instanceof PDOException ? $current->errorInfo : null;
-                $message = is_array($info) ? (string) ($info[2] ?? '') : $current->getMessage();
-                $message = preg_replace('/Key \\(.+?\\)=\\(.+?\\) already exists\\./i', 'Key ([redacted])=([redacted]) already exists.', $message);
-                $message = preg_replace('/(password|token|secret)\\s*[=:]\\s*[^\\s,;]+/i', '$1=[redacted]', $message);
-                $chain[] = [
-                    'depth' => $depth,
-                    'class' => get_class($current),
-                    'sqlstate' => is_array($info) ? ($info[0] ?? null) : (string) $current->getCode(),
-                    'driver_code' => is_array($info) ? ($info[1] ?? null) : null,
-                    'message' => mb_substr($message, 0, 1200),
-                ];
-            }
-
-            Log::error('Paydock registration database exception chain', [
+            Log::error('Paydock registration transaction failed', [
                 'stage' => $registrationStage,
-                'exceptions' => $chain,
+                'class' => get_class($exception),
+                'code' => (string) $exception->getCode(),
+                'message' => mb_substr($exception->getMessage(), 0, 1200),
             ]);
-
             throw $exception;
         }
 
@@ -102,6 +104,27 @@ class AuthController extends Controller
             'user' => $user->load('business', 'branches'),
             'business' => $business,
         ], 201);
+    }
+
+    private function logRegistrationStatementFailure(string $stage, Throwable $exception): void
+    {
+        $chain = [];
+        for ($current = $exception, $depth = 0; $current !== null && $depth < 5; $current = $current->getPrevious(), $depth++) {
+            $info = $current instanceof PDOException ? $current->errorInfo : null;
+            $chain[] = [
+                'depth' => $depth,
+                'class' => get_class($current),
+                'sqlstate' => is_array($info) ? ($info[0] ?? null) : (string) $current->getCode(),
+                'driver_code' => is_array($info) ? ($info[1] ?? null) : null,
+                'driver_message' => is_array($info) ? mb_substr((string) ($info[2] ?? ''), 0, 1200) : null,
+                'exception_message' => mb_substr($current->getMessage(), 0, 1200),
+            ];
+        }
+
+        Log::error('Paydock registration statement failed', [
+            'stage' => $stage,
+            'exceptions' => $chain,
+        ]);
     }
 
     public function login(Request $request): JsonResponse
