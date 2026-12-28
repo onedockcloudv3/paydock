@@ -12,7 +12,7 @@ type PermissionCell={label:string;allowed:boolean;custom:boolean}
 type PermissionMatrix=Record<string,Record<string,PermissionCell>>
 type Product={id:number;name:string;sku:string;barcode:string|null;category:string|null;description:string|null;price:string;cost_price:string;tax_rate:string;track_inventory:boolean;is_active:boolean;inventory_levels?:{id:number;branch_id:number;quantity:string;reorder_level:string}[]}
 type InventoryRow={id:number;branch_id:number;product_id:number;quantity:string;reorder_level:string;product:Product;branch:Branch}
-type StockMovement={id:number;movement_type:string;quantity_change:string;quantity_after:string;reason:string|null;created_at:string;product:Product;branch:Branch;user?:{id:number;name:string}}
+type StockMovement={id:number;movement_type:string;quantity_change:string;quantity_after:string;reason:string|null;created_at:string;product:Product;branch:Branch;user?:{id:number;name:string}}\ntype OrderItem={id:number;product_name:string;sku:string;quantity:string;unit_price:string;tax_rate:string;line_subtotal:string;discount_amount:string;tax_amount:string;line_total:string}\ntype Order={id:number;order_number:string;status:string;payment_status:string;currency:string;subtotal:string;discount_total:string;tax_total:string;total:string;created_at:string;notes:string|null;items:OrderItem[];branch?:{id:number;name:string;code:string};user?:{id:number;name:string}}
 
 const user=ref<User|null>(null),business=ref<Business|null>(null),branches=ref<Branch[]>([])
 const loading=ref(true),busy=ref(false),mode=ref<'login'|'register'|'accept'|'forgot'|'reset'>('login'),active=ref('Overview'),error=ref(''),notice=ref(''),showBranch=ref(false)
@@ -28,7 +28,7 @@ const greeting=computed(()=>new Date().getHours()<12?'Good morning':new Date().g
 const staff=ref<StaffMember[]>([]),invitations=ref<Invitation[]>([]),showInvite=ref(false)
 const inviteForm=ref({name:'',email:'',role:'staff',branch_id:''})
 const permissions=ref<Record<string,boolean>>({}),permissionMatrix=ref<PermissionMatrix>({}),permissionRoles=['admin','manager','cashier','staff'],selectedRole=ref('manager'),permissionEditable=ref(false)
-const products=ref<Product[]>([]),inventory=ref<InventoryRow[]>([]),movements=ref<StockMovement[]>([])
+const products=ref<Product[]>([]),inventory=ref<InventoryRow[]>([]),movements=ref<StockMovement[]>([])\nconst orders=ref<Order[]>([]),selectedOrder=ref<Order|null>(null)
 const productSearch=ref(''),inventoryBranch=ref(''),lowStockOnly=ref(false),showProductForm=ref(false),editingProduct=ref<Product|null>(null)
 const productForm=ref({name:'',sku:'',barcode:'',category:'',description:'',price:'0.00',cost_price:'0.00',tax_rate:'0',track_inventory:true,is_active:true})
 const stockForm=ref({branch_id:'',product_id:'',quantity_change:'',reorder_level:'',reason:''})
@@ -50,7 +50,7 @@ async function beginPayment(){
  if(!checkoutKey.value)checkoutKey.value=crypto.randomUUID()
  busy.value=true;error.value='';notice.value=''
  try{
-  const result=await api<{order:{id:number;order_number:string;total:string;currency:string;payment_status:string};replayed:boolean}>('/api/v1/sales',{
+  const result=await api<{order:Order;replayed:boolean}>('/api/v1/sales',{
    method:'POST',
    body:JSON.stringify({
     branch_id:Number(posBranch.value),
@@ -68,10 +68,10 @@ async function beginPayment(){
 
 const currencySymbol=computed(()=>({GBP:'£',USD:'$',EUR:'€',AUD:'A$',CAD:'C$'}[business.value?.currency||'GBP']||'£'))
 const nav=[
- {label:'Overview',icon:LayoutDashboard},{label:'Point of sale',icon:ShoppingBag},{label:'Products',icon:Warehouse},{label:'Inventory',icon:Warehouse},{label:'Customers',icon:Users,soon:true},{label:'Branches',icon:Store},{label:'Staff',icon:Users,permission:'staff.view'},{label:'Payments',icon:ShoppingBag,soon:true},{label:'Permissions',icon:LockKeyhole,ownerOnly:true},{label:'Settings',icon:Settings2,permission:'settings.manage'}
+ {label:'Overview',icon:LayoutDashboard},{label:'Point of sale',icon:ShoppingBag},{label:'Products',icon:Warehouse},{label:'Inventory',icon:Warehouse},{label:'Sales',icon:History},{label:'Customers',icon:Users,soon:true},{label:'Branches',icon:Store},{label:'Staff',icon:Users,permission:'staff.view'},{label:'Payments',icon:ShoppingBag,soon:true},{label:'Permissions',icon:LockKeyhole,ownerOnly:true},{label:'Settings',icon:Settings2,permission:'settings.manage'}
 ]
-const visibleManage=computed(()=>nav.slice(4,8).filter(n=>!n.permission||can(n.permission)))
-const visibleSystem=computed(()=>nav.slice(8).filter(n=>(!n.ownerOnly||user.value?.role==='owner')&&(!n.permission||can(n.permission))))
+const visibleManage=computed(()=>nav.slice(5,9).filter(n=>!n.permission||can(n.permission)))
+const visibleSystem=computed(()=>nav.slice(9).filter(n=>(!n.ownerOnly||user.value?.role==='owner')&&(!n.permission||can(n.permission))))
 function can(key:string){return !!permissions.value[key]}
 function canManageMember(member:StaffMember){
  const rank:Record<string,number>={staff:1,cashier:2,manager:3,admin:4,owner:5}
@@ -173,11 +173,20 @@ async function loadMovements(){
  const r=await api<{movements:{data:StockMovement[]}}>('/api/v1/inventory/movements')
  movements.value=r.movements.data
 }
+async function loadOrders(){
+ const r=await api<{orders:{data:Order[]}}>('/api/v1/sales?per_page=50')
+ orders.value=r.orders.data
+}
+async function viewOrder(order:Order){
+ try{const r=await api<{order:Order}>('/api/v1/sales/'+order.id);selectedOrder.value=r.order}
+ catch(e){error.value=e instanceof Error?e.message:'Unable to load receipt.'}
+}
+function printReceipt(){window.print()}
 function go(label:string){
  active.value=label;error.value='';notice.value=''
  if(label==='Permissions')loadPermissionMatrix()
  if(label==='Point of sale'){posBranch.value=branches.value[0]?String(branches.value[0].id):'';loadProducts().catch(e=>error.value=e instanceof Error?e.message:'Unable to load products.')}
- if(label==='Products')loadProducts().catch(e=>error.value=e instanceof Error?e.message:'Unable to load products.')
+ if(label==='Sales'){selectedOrder.value=null;loadOrders().catch(e=>error.value=e instanceof Error?e.message:'Unable to load sales.')}\n if(label==='Products')loadProducts().catch(e=>error.value=e instanceof Error?e.message:'Unable to load products.')
  if(label==='Inventory'){loadProducts().catch(()=>{});loadInventory().catch(e=>error.value=e instanceof Error?e.message:'Unable to load inventory.');loadMovements().catch(()=>{})}
 }
 function newProduct(){
@@ -290,7 +299,26 @@ onMounted(()=>{startAccept();refresh()})
 </div>
 </template>
 
-<template v-else-if="active==='Products'">
+
+<template v-else-if="active==='Sales'">
+<div class="page-heading no-print"><div><div class="eyebrow">TRANSACTION HISTORY</div><h1>Sales & receipts<b>.</b></h1><p>Review completed orders and print customer receipts.</p></div><button class="primary-button" @click="loadOrders"><History :size="16"/> Refresh sales</button></div>
+<section v-if="selectedOrder" class="receipt-wrap">
+<div class="receipt-actions no-print"><button class="quiet-button" @click="selectedOrder=null">← Back to sales</button><button class="primary-button" @click="printReceipt">Print receipt <ArrowUpRight :size="16"/></button></div>
+<article class="receipt-paper">
+<header class="receipt-brand"><div class="receipt-mark">P</div><div><strong>{{business?.name}}</strong><span>{{business?.legal_name&&business.legal_name!==business.name?business.legal_name:''}}</span><span v-if="business?.email">{{business.email}}</span><span v-if="business?.phone">{{business.phone}}</span></div></header>
+<div class="receipt-title"><strong>SALES RECEIPT</strong><span>{{selectedOrder.order_number}}</span></div>
+<div class="receipt-meta"><div><span>Date</span><strong>{{new Date(selectedOrder.created_at).toLocaleString()}}</strong></div><div><span>Branch</span><strong>{{selectedOrder.branch?.name||'—'}}</strong></div><div><span>Served by</span><strong>{{selectedOrder.user?.name||'—'}}</strong></div><div><span>Order status</span><strong>{{selectedOrder.status}}</strong></div><div><span>Payment status</span><strong>{{selectedOrder.payment_status}}</strong></div></div>
+<table class="receipt-items"><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead><tbody><tr v-for="item in selectedOrder.items" :key="item.id"><td><strong>{{item.product_name}}</strong><small>{{item.sku}}</small></td><td>{{Number(item.quantity).toLocaleString()}}</td><td>{{new Intl.NumberFormat(undefined,{style:'currency',currency:selectedOrder.currency}).format(Number(item.unit_price))}}</td><td>{{new Intl.NumberFormat(undefined,{style:'currency',currency:selectedOrder.currency}).format(Number(item.line_total))}}</td></tr></tbody></table>
+<div class="receipt-summary"><div><span>Subtotal</span><strong>{{new Intl.NumberFormat(undefined,{style:'currency',currency:selectedOrder.currency}).format(Number(selectedOrder.subtotal))}}</strong></div><div><span>Discount</span><strong>−{{new Intl.NumberFormat(undefined,{style:'currency',currency:selectedOrder.currency}).format(Number(selectedOrder.discount_total))}}</strong></div><div><span>Tax</span><strong>{{new Intl.NumberFormat(undefined,{style:'currency',currency:selectedOrder.currency}).format(Number(selectedOrder.tax_total))}}</strong></div><div class="receipt-total"><span>Total</span><strong>{{new Intl.NumberFormat(undefined,{style:'currency',currency:selectedOrder.currency}).format(Number(selectedOrder.total))}}</strong></div></div>
+<p class="receipt-payment-note">Payment status: {{selectedOrder.payment_status}}. This receipt confirms the order recorded in Paydock; it is not proof of payment unless payment is marked paid.</p><footer class="receipt-thanks">Thank you for your business.</footer>
+</article></section>
+<section v-else class="panel sales-list">
+<div v-if="orders.length" class="sales-table"><div class="sales-row sales-head"><span>Order</span><span>Date</span><span>Branch</span><span>Status</span><span>Total</span><span></span></div>
+<button v-for="order in orders" :key="order.id" class="sales-row" @click="viewOrder(order)"><strong>{{order.order_number}}</strong><span>{{new Date(order.created_at).toLocaleString()}</span><span>{{order.branch?.name||'—'}}</span><span><i :class="order.payment_status==='paid'?'paid':'pending'">{{order.payment_status}}</i></span><strong>{{new Intl.NumberFormat(undefined,{style:'currency',currency:order.currency}).format(Number(order.total))}}</strong><span class="sales-open">View receipt →</span></button></div>
+<div v-else class="empty-state"><History :size="25"/><strong>No sales recorded yet</strong><span>Completed POS orders will appear here.</span></div>
+</section>
+</template>
+\n<template v-else-if="active==='Products'">
 <div class="page-heading"><div><div class="eyebrow">CATALOGUE MANAGEMENT</div><h1>Products<b>.</b></h1><p>Manage your items, identifiers, selling prices and tax settings.</p></div><button v-if="can('products.manage')" class="primary-button" @click="newProduct"><Plus :size="16"/> Add product</button></div>
 <section v-if="showProductForm" class="panel form-panel"><div class="panel-heading"><div><h3>{{editingProduct?'Edit product':'Create a product'}}</h3><p>SKU must be unique within your business.</p></div><button class="icon-button" @click="showProductForm=false"><X :size="15"/></button></div>
 <form class="settings-form" @submit.prevent="saveProduct"><div class="form-grid"><label>Product name<input v-model="productForm.name" required maxlength="160"/></label><label>SKU<input v-model="productForm.sku" required maxlength="64"/></label><label>Barcode<input v-model="productForm.barcode" maxlength="64"/></label><label>Category<input v-model="productForm.category" maxlength="100" placeholder="e.g. Drinks"/></label><label>Selling price ({{currencySymbol}})<input v-model="productForm.price" type="number" min="0" step="0.01" required/></label><label>Cost price ({{currencySymbol}})<input v-model="productForm.cost_price" type="number" min="0" step="0.01"/></label><label>Tax rate (%)<input v-model="productForm.tax_rate" type="number" min="0" max="100" step="0.01"/></label></div><label>Description<textarea v-model="productForm.description" rows="3" maxlength="5000"/></label><div class="product-toggles"><label><input v-model="productForm.track_inventory" type="checkbox"/> Track inventory</label><label><input v-model="productForm.is_active" type="checkbox"/> Active product</label></div><button class="primary-button" :disabled="busy">{{busy?'Saving…':'Save product'}}</button></form></section>
